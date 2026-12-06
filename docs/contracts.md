@@ -19,6 +19,7 @@
 | GET | /api/rooms/{id}/availability | Проверка номера по query-параметрам `checkInDate` и `checkOutDate` | Реализовано |
 | PUT | /api/rooms/{id}/availability | Закрытие или открытие номера, тело `{"available":false}` | Реализовано |
 | GET | /api/bookings | История, необязательный фильтр `guestId` | Реализовано |
+| GET | /api/guests | Список зарегистрированных гостей | Реализовано |
 | POST | /api/guests | Регистрация гостя, тело `{"name":"Имя гостя"}` | Реализовано |
 | GET | /api/bookings/{id}/services | Заказанные по данной брони услуги | Реализовано |
 

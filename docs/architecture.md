@@ -1,10 +1,10 @@
 # Архитектурная схема
 
-Проект состоит из HTTP API и четырёх модулей. Контракты и модели обмена вынесены в `HotelManagement.Contracts`. Реализация хранилища PostgreSQL находится в API, где регистрируются зависимости и задаётся граница транзакции бронирования.
+Проект состоит из браузерного клиента, HTTP API и четырёх серверных модулей. Контракты и модели обмена вынесены в `HotelManagement.Contracts`. Реализация хранилища PostgreSQL находится в API, где регистрируются зависимости и задаётся граница транзакции бронирования.
 
 ```mermaid
 flowchart TD
-    Client["HTTP-клиент"] --> API["ApiHost"]
+    Client["Браузер · HTML / CSS / JavaScript"] -->|HTTP / JSON| API["ApiHost"]
     API --> Booking["BookingModule"]
     API --> Rooms["RoomModule"]
     API --> Guests["GuestModule"]
