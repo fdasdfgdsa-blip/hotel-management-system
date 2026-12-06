@@ -64,6 +64,8 @@ internal static class HotelEndpoints
                 : Results.Created($"/api/guests/{guest.Id}", guest);
         });
 
+        app.MapGet("/api/guests", (GuestService guests) => Results.Ok(guests.GetAll()));
+
         app.MapGet("/api/guests/{id:guid}", (Guid id, GuestService guests) =>
             guests.Find(id) is { } guest ? Results.Ok(guest) : Error("GUEST_NOT_FOUND"));
 

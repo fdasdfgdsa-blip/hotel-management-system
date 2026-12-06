@@ -65,10 +65,14 @@ internal sealed partial class HotelStore
         return guest;
     }
 
+    public IReadOnlyList<GuestDto> ListGuests() =>
+        Query("SELECT id, name FROM guests ORDER BY name NULLS LAST, id", ReadGuest);
+
     public GuestDto? GetGuest(Guid id) =>
-        Query("SELECT id, name FROM guests WHERE id = @id",
-            row => new GuestDto(row.GetGuid(0), row.IsDBNull(1) ? null : row.GetString(1)), ("@id", id))
-            .SingleOrDefault();
+        Query("SELECT id, name FROM guests WHERE id = @id", ReadGuest, ("@id", id)).SingleOrDefault();
+
+    private static GuestDto ReadGuest(Npgsql.NpgsqlDataReader row) =>
+        new(row.GetGuid(0), row.IsDBNull(1) ? null : row.GetString(1));
 
     public IReadOnlyList<CatalogServiceDto> ListServices() =>
         Query("SELECT id, name, price FROM services ORDER BY name",

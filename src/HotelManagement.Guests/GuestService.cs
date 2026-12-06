@@ -14,5 +14,7 @@ public sealed class GuestService(IGuestStore store)
         return store.CreateGuest(name.Trim());
     }
 
+    public IReadOnlyList<GuestDto> GetAll() => store.ListGuests();
+
     public GuestDto? Find(Guid id) => store.GetGuest(id);
 }
