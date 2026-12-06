@@ -8,5 +8,6 @@ WORKDIR /app
 COPY --from=build /app .
 ENV ASPNETCORE_HTTP_PORTS=8080
 EXPOSE 8080
+RUN mkdir -p /app/.hotel-keys && chown $APP_UID /app/.hotel-keys
 USER $APP_UID
 ENTRYPOINT ["dotnet", "HotelManagement.Api.dll"]

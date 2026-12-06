@@ -503,3 +503,5 @@ secrets.json
 
 # Локальные настройки IDE
 .vscode/
+
+.hotel-keys/

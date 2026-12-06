@@ -4,11 +4,17 @@ using HotelManagement.Contracts;
 using HotelManagement.Guests;
 using HotelManagement.Rooms;
 using HotelManagement.Services;
+using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.Diagnostics;
 
 
 var builder = WebApplication.CreateBuilder(args);
 
+string keyDirectory = builder.Configuration["Hotel:KeyDirectory"]
+    ?? Path.Combine(builder.Environment.ContentRootPath, ".hotel-keys");
+builder.Services.AddDataProtection()
+    .SetApplicationName("HotelManagement")
+    .PersistKeysToFileSystem(new DirectoryInfo(keyDirectory));
 builder.Services.AddScoped(provider =>
 {
     var configuration = provider.GetRequiredService<IConfiguration>();
@@ -37,9 +43,11 @@ using (var scope = app.Services.CreateScope())
     scope.ServiceProvider.GetRequiredService<HotelStore>().Initialize(SeedData.Rooms);
 }
 
+app.UseHotelAccess();
 app.UseDefaultFiles();
 app.UseStaticFiles();
 app.MapHotelEndpoints();
+app.MapGuestArea();
 
 app.UseExceptionHandler(errorApp => errorApp.Run(async context =>
 {

@@ -14,7 +14,7 @@ public sealed class HotelWorkflowTests
     {
         using var factory = new HotelApiFactory();
         using var client = factory.CreateClient();
-        var guestResponse = await client.PostAsJsonAsync("/api/guests", new { name = "Тестовый гость" });
+        var guestResponse = await client.PostAsJsonAsync("/api/guests", new { name = "РўРµСЃС‚РѕРІС‹Р№ РіРѕСЃС‚СЊ" });
         Assert.Equal(HttpStatusCode.Created, guestResponse.StatusCode);
         var guest = await guestResponse.Content.ReadFromJsonAsync<GuestDto>();
         Assert.NotNull(guest);
@@ -34,6 +34,7 @@ public sealed class HotelWorkflowTests
 
         using var reopened = factory.Reopen();
         using var secondClient = reopened.CreateClient();
+        HotelApiFactory.AuthorizeAdmin(secondClient);
         Assert.Equal(booking, await secondClient.GetFromJsonAsync<BookingDto>(path));
         var savedServices = await secondClient.GetFromJsonAsync<BookedServiceDto[]>($"{path}/services");
         Assert.Equal(2, Assert.Single(savedServices!).Quantity);

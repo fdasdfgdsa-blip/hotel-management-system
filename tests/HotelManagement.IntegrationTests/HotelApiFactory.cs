@@ -23,11 +23,23 @@ public sealed class HotelApiFactory : WebApplicationFactory<Program>
     }
 
     protected override void ConfigureWebHost(IWebHostBuilder builder) =>
-        builder.UseSetting("ConnectionStrings:Hotel", _connectionString);
+        builder.UseSetting("ConnectionStrings:Hotel", _connectionString).UseSetting("Hotel:AdminPassword", "test-password");
+
+    protected override void ConfigureClient(HttpClient client)
+    {
+        base.ConfigureClient(client);
+        AuthorizeAdmin(client);
+    }
+
+    public static void AuthorizeAdmin(HttpClient client)
+    {
+        string credentials = Convert.ToBase64String(System.Text.Encoding.UTF8.GetBytes("admin:test-password"));
+        client.DefaultRequestHeaders.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue("Basic", credentials);
+    }
 
     public WebApplicationFactory<Program> Reopen() =>
         new WebApplicationFactory<Program>().WithWebHostBuilder(builder =>
-            builder.UseSetting("ConnectionStrings:Hotel", _connectionString));
+            builder.UseSetting("ConnectionStrings:Hotel", _connectionString).UseSetting("Hotel:AdminPassword", "test-password"));
 
     protected override void Dispose(bool disposing)
     {

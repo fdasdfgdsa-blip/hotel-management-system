@@ -15,9 +15,12 @@ services:
 
   hotel:
     build: .
+    volumes:
+      - hotel_keys:/app/.hotel-keys
     ports:
       - "127.0.0.1:5282:8080"
     environment:
+      Hotel__AdminPassword: ${HOTEL_ADMIN_PASSWORD:?set HOTEL_ADMIN_PASSWORD in .env}
       ConnectionStrings__Hotel: "Host=db;Database=hotel_management;Username=hotel;Password=\"${HOTEL_DB_PASSWORD}\""
     depends_on:
       db:
@@ -25,3 +28,4 @@ services:
 
 volumes:
   hotel_postgres:
+  hotel_keys:

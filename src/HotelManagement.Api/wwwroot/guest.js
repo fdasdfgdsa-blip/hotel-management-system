@@ -1,0 +1,92 @@
+const get = id => document.getElementById(id);
+const errors = { ROOM_NOT_AVAILABLE: 'Номер уже занят.', INVALID_BOOKING_PERIOD: 'Проверьте даты.',
+  INVALID_SERVICE_DATE: 'Дата услуги должна входить в период проживания.', SERVICE_ALREADY_ADDED: 'Эта услуга уже добавлена.',
+  INVALID_BOOKING_STATUS: 'Операция недоступна для текущего статуса.' };
+const statuses = {Created:'Забронирован', CheckedIn:'Гость заселён', CheckedOut:'Проживание завершено', Cancelled:'Отменён'};
+let guest, rooms, services;
+async function api(url, method='GET', data) {
+  const response = await fetch(url, {method, headers:data ? {'Content-Type':'application/json'} : {}, body:JSON.stringify(data)});
+  if (!response.ok) {
+    const body = await response.json().catch(() => ({}));
+    throw new Error(errors[body.errorCode] || 'Не удалось выполнить операцию. Проверьте данные.');
+  }
+  return response.json();
+}
+function node(tag,text) {
+  const item=document.createElement(tag);
+  if(text !== undefined) item.textContent=text;
+  return item;
+}
+function handle(button, action) {
+  return async event => {
+    event.preventDefault();
+    button.disabled=true;
+    get('message').textContent='';
+    try { await action(); } catch(error) { get('message').textContent=error.message; }
+    finally { button.disabled=false; }
+  };
+}
+function button(label, action) {
+  const item=node('button',label);
+  item.addEventListener('click',handle(item,action));
+  return item;
+}
+async function search() {
+  const checkInDate=get('book').arrival.value, checkOutDate=get('book').departure.value;
+  const list=get('rooms');
+  list.replaceChildren();
+  if (!checkInDate || !checkOutDate || checkInDate >= checkOutDate) throw new Error('Выезд должен быть позже заезда.');
+  for(const room of rooms) {
+    const query=new URLSearchParams({checkInDate,checkOutDate});
+    if (!(await api('/api/rooms/'+room.id+'/availability?'+query)).available) continue;
+    const card=node('article'); card.className='card';
+    card.append(node('h3','Номер '+room.number),node('p',room.categoryName+' · '+room.pricePerNight+' ₽ за ночь'));
+    card.append(button('Забронировать',async () => {
+      if(!guest) throw new Error('Сначала введите имя и откройте кабинет.');
+      await api('/guest-api/bookings','POST',{roomId:room.id,checkInDate,checkOutDate});
+      await refresh(); await search(); get('message').textContent='Бронирование создано.';
+    }));
+    list.append(card);
+  }
+  if(!list.children.length) list.append(node('p','На выбранные даты свободных номеров нет.'));
+}
+async function refresh() {
+  ({guest}=await api('/guest-api/me'));
+  get('register').hidden=Boolean(guest);
+  get('who').textContent=guest ? 'Гость: '+guest.name : '';
+  const mine=get('mine'); mine.replaceChildren();
+  const bookings=guest ? await api('/guest-api/bookings') : [];
+  for(const booking of bookings) {
+    const path='/guest-api/bookings/'+booking.id;
+    const card=node('article'); card.className='card';
+    card.append(node('h3','Номер '+rooms.find(r=>r.id===booking.roomId).number),
+      node('p',booking.checkInDate+' — '+booking.checkOutDate+' · '+booking.totalPrice+' ₽'),
+      node('p',statuses[booking.status]));
+    for(const ordered of await api(path+'/services')) card.append(node('p',ordered.name+' × '+ordered.quantity));
+    if(['Created','CheckedIn'].includes(booking.status)) {
+      const row=node('div'); row.className='fields';
+      const select=node('select'); select.setAttribute('aria-label','Услуга');
+      services.forEach(s=>select.add(new Option(s.name+' · '+s.price+' ₽',s.id)));
+      const date=node('input'); date.type='date'; date.value=booking.checkInDate; date.setAttribute('aria-label','Дата услуги');
+      row.append(select,date,button('Заказать услугу',async()=>{
+        await api(path+'/services','POST',{serviceId:select.value,serviceDate:date.value+'T09:00:00',quantity:1}); await refresh();
+      }));
+      card.append(row);
+    }
+    if(booking.status==='Created') card.append(button('Отменить бронь',async()=>{
+      await api(path+'/cancel','POST'); await refresh(); get('rooms').replaceChildren();
+    }));
+    mine.append(card);
+  }
+  if(!bookings.length) mine.append(node('p','Бронирований пока нет.'));
+}
+const register=get('register'), book=get('book');
+register.onsubmit=handle(register.querySelector('button'),async()=>{
+  await api('/guest-api/register','POST',{name:register.elements.name.value}); await refresh();
+});
+book.onsubmit=handle(book.querySelector('button'),search);
+book.oninput=()=>get('rooms').replaceChildren();
+try {
+  [rooms,services]=await Promise.all([api('/api/rooms'),api('/api/services')]);
+  await refresh();
+} catch(error) { get('message').textContent=error.message; }

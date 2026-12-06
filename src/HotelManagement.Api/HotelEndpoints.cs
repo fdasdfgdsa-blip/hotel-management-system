@@ -87,14 +87,14 @@ internal static class HotelEndpoints
         return result.Booking is { } booking ? Results.Ok(booking) : Error(result.Error!);
     }
 
-    private static IResult Error(string code)
+    internal static IResult Error(string code)
     {
         var body = new { errorCode = code };
         return code switch
         {
             BookingErrorCodes.BookingNotFound or RoomErrorCodes.RoomNotFound or "GUEST_NOT_FOUND"
                 or ServiceErrorCodes.ServiceNotFound => Results.NotFound(body),
-            BookingErrorCodes.InvalidStatus or ServiceErrorCodes.ServiceAlreadyAdded => Results.Conflict(body),
+            RoomErrorCodes.RoomNotAvailable or BookingErrorCodes.InvalidStatus or ServiceErrorCodes.ServiceAlreadyAdded => Results.Conflict(body),
             _ => Results.BadRequest(body)
         };
     }
