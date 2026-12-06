@@ -4,9 +4,9 @@ namespace HotelManagement.Rooms;
 
 public class RoomCatalogService : IRoomCatalogService
 {
-    private readonly InMemoryRoomStore _store;
+    private readonly IRoomStore _store;
 
-    public RoomCatalogService(InMemoryRoomStore store)
+    public RoomCatalogService(IRoomStore store)
     {
         _store = store;
     }

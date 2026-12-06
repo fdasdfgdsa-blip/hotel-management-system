@@ -5,7 +5,7 @@ namespace HotelManagement.Booking;
 /// <summary>
 /// Хранилище бронирований в памяти приложения.
 /// </summary>
-public class InMemoryBookingStore
+public class InMemoryBookingStore : IBookingStore
 {
     private readonly ConcurrentDictionary<Guid, HotelBooking> _bookings = new();
 

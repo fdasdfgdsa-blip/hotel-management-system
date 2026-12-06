@@ -1,16 +1,30 @@
 using HotelManagement.Api;
 using HotelManagement.Booking;
 using HotelManagement.Contracts;
+using HotelManagement.Guests;
 using HotelManagement.Rooms;
+using HotelManagement.Services;
 using Microsoft.AspNetCore.Diagnostics;
+
 
 var builder = WebApplication.CreateBuilder(args);
 
-builder.Services.AddSingleton(_ => new InMemoryRoomStore(SeedData.Rooms));
+builder.Services.AddScoped(provider =>
+{
+    var configuration = provider.GetRequiredService<IConfiguration>();
+    string connectionString = configuration.GetConnectionString("Hotel")
+        ?? throw new InvalidOperationException("Set ConnectionStrings:Hotel to a PostgreSQL connection string.");
+    return new HotelStore(connectionString);
+});
+builder.Services.AddScoped<IRoomStore>(provider => provider.GetRequiredService<HotelStore>());
 builder.Services.AddScoped<IRoomCatalogService, RoomCatalogService>();
 builder.Services.AddScoped<IRoomReservationService, RoomReservationService>();
-builder.Services.AddSingleton<InMemoryBookingStore>();
+builder.Services.AddScoped<IBookingStore>(provider => provider.GetRequiredService<HotelStore>());
 builder.Services.AddScoped<BookingService>();
+builder.Services.AddScoped<IGuestStore>(provider => provider.GetRequiredService<HotelStore>());
+builder.Services.AddScoped<IBookingServiceStore>(provider => provider.GetRequiredService<HotelStore>());
+builder.Services.AddScoped<GuestService>();
+builder.Services.AddScoped<BookingServiceCatalog>();
 
 // Ошибки чтения тела запроса обрабатываются одинаково во всех окружениях.
 // Исключения журналируются в обработчике ниже, поэтому стандартная запись
@@ -18,6 +32,12 @@ builder.Services.AddScoped<BookingService>();
 builder.Services.Configure<RouteHandlerOptions>(options => options.ThrowOnBadRequest = true);
 
 var app = builder.Build();
+using (var scope = app.Services.CreateScope())
+{
+    scope.ServiceProvider.GetRequiredService<HotelStore>().Initialize(SeedData.Rooms);
+}
+
+app.MapHotelEndpoints();
 
 app.UseExceptionHandler(errorApp => errorApp.Run(async context =>
 {
@@ -51,11 +71,14 @@ app.MapGet("/api/rooms", async (IRoomCatalogService catalog, CancellationToken c
 app.MapPost("/api/bookings", async (
     CreateBookingRequest request,
     BookingService bookings,
+    HotelStore store,
     CancellationToken cancellationToken) =>
 {
+    using var transaction = store.Begin();
     var result = await bookings.CreateAsync(request, cancellationToken);
     if (result.Success)
     {
+        transaction.Commit();
         return Results.Created($"/api/bookings/{result.Booking.Id}", result.Booking);
     }
 

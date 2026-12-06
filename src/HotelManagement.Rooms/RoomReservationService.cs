@@ -5,10 +5,10 @@ namespace HotelManagement.Rooms;
 
 public class RoomReservationService : IRoomReservationService
 {
-    private readonly InMemoryRoomStore _store;
+    private readonly IRoomStore _store;
     private readonly ILogger<RoomReservationService> _logger;
 
-    public RoomReservationService(InMemoryRoomStore store, ILogger<RoomReservationService> logger)
+    public RoomReservationService(IRoomStore store, ILogger<RoomReservationService> logger)
     {
         _store = store;
         _logger = logger;

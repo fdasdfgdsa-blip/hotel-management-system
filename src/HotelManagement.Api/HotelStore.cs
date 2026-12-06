@@ -1,0 +1,168 @@
+using HotelManagement.Booking;
+using HotelManagement.Contracts;
+using HotelManagement.Rooms;
+using Npgsql;
+using NpgsqlTypes;
+
+namespace HotelManagement.Api;
+
+internal sealed partial class HotelStore : IBookingStore, IRoomStore, IGuestStore, IBookingServiceStore, IDisposable
+{
+    private readonly NpgsqlConnection _connection;
+    private NpgsqlTransaction? _transaction;
+
+    public HotelStore(string connectionString)
+    {
+        _connection = new NpgsqlConnection(connectionString);
+        _connection.Open();
+    }
+
+    public void Initialize(IEnumerable<Room> rooms)
+    {
+        using var transaction = Begin();
+        Execute("SELECT pg_advisory_xact_lock(72689231)");
+        using var schema = typeof(HotelStore).Assembly
+            .GetManifestResourceStream("HotelManagement.Api.Database.schema.sql")
+            ?? throw new InvalidOperationException("The PostgreSQL schema was not embedded.");
+        using var reader = new StreamReader(schema);
+        Execute(reader.ReadToEnd());
+
+        foreach (var room in rooms)
+        {
+            Execute("""
+                INSERT INTO rooms VALUES (@id, @number, @category, @floor, @price, @capacity)
+                ON CONFLICT(id) DO NOTHING
+                """, ("@id", room.Id), ("@number", room.Number), ("@category", room.CategoryName),
+                ("@floor", room.Floor), ("@price", room.PricePerNight), ("@capacity", room.Capacity));
+        }
+
+        Execute("""
+            INSERT INTO services VALUES
+              ('33333333-3333-3333-3333-333333333301', 'Завтрак', '500'),
+              ('33333333-3333-3333-3333-333333333302', 'Трансфер', '1500')
+            ON CONFLICT(id) DO NOTHING
+            """);
+        transaction.Commit();
+    }
+
+    public NpgsqlTransaction Begin()
+    {
+        _transaction = _connection.BeginTransaction(System.Data.IsolationLevel.ReadCommitted);
+        return _transaction;
+    }
+
+    IReadOnlyList<Room> IRoomStore.GetAll() =>
+        Query("SELECT id, number, category, floor, price, capacity FROM rooms", ReadRoom);
+
+    Room? IRoomStore.Find(Guid id) =>
+        Query("SELECT id, number, category, floor, price, capacity FROM rooms WHERE id = @id",
+            ReadRoom, ("@id", id)).SingleOrDefault();
+
+    public bool IsFree(Guid roomId, DateOnly date) =>
+        Query("""
+            SELECT 1 FROM reservations
+            WHERE room_id = @id AND arrival <= @date AND @date < departure
+            UNION ALL SELECT 1 FROM blocked_rooms WHERE room_id = @id LIMIT 1
+            """, row => row.GetInt32(0), ("@id", roomId), ("@date", date)).Count == 0;
+
+    public bool TryAddReservation(RoomReservation reservation)
+    {
+        LockRoom(reservation.RoomId);
+        return Execute("""
+            INSERT INTO reservations (booking_id, room_id, arrival, departure)
+            SELECT @booking, @room, @arrival, @departure
+            WHERE NOT EXISTS (SELECT 1 FROM blocked_rooms WHERE room_id = @room)
+              AND NOT EXISTS (
+                SELECT 1 FROM reservations
+                WHERE room_id = @room AND arrival < @departure AND @arrival < departure
+            )
+            """, ("@booking", reservation.BookingId), ("@room", reservation.RoomId),
+            ("@arrival", reservation.CheckInDate), ("@departure", reservation.CheckOutDate)) == 1;
+    }
+
+    private void LockRoom(Guid id) =>
+        Execute("SELECT id FROM rooms WHERE id = @id FOR UPDATE", ("@id", id));
+
+    private void LockBooking(Guid id) =>
+        Execute("SELECT id FROM bookings WHERE id = @id FOR UPDATE", ("@id", id));
+
+    public void Add(HotelBooking booking)
+    {
+        Execute("INSERT INTO guests (id) VALUES (@id) ON CONFLICT DO NOTHING", ("@id", booking.GuestId));
+        Execute("""
+            INSERT INTO bookings VALUES (@id, @guest, @room, @arrival, @departure, @total, @comment, @status)
+            """, ("@id", booking.Id), ("@guest", booking.GuestId), ("@room", booking.RoomId),
+            ("@arrival", booking.CheckInDate), ("@departure", booking.CheckOutDate), ("@total", booking.TotalPrice),
+            ("@comment", booking.Comment), ("@status", booking.Status));
+    }
+
+    public HotelBooking? Find(Guid id) =>
+        Query(BookingSelect + " WHERE id = @id", ReadBooking, ("@id", id)).SingleOrDefault();
+
+    private const string BookingSelect =
+        "SELECT id, guest_id, room_id, arrival, departure, total, comment, status FROM bookings";
+
+    private static Room ReadRoom(NpgsqlDataReader row) => new()
+    {
+        Id = row.GetGuid(0),
+        Number = row.GetString(1),
+        CategoryName = row.GetString(2),
+        Floor = row.GetInt32(3),
+        PricePerNight = row.GetDecimal(4),
+        Capacity = row.GetInt32(5)
+    };
+
+    private static HotelBooking ReadBooking(NpgsqlDataReader row) => new()
+    {
+        Id = row.GetGuid(0),
+        GuestId = row.GetGuid(1),
+        RoomId = row.GetGuid(2),
+        CheckInDate = row.GetFieldValue<DateOnly>(3),
+        CheckOutDate = row.GetFieldValue<DateOnly>(4),
+        TotalPrice = row.GetDecimal(5),
+        Comment = row.IsDBNull(6) ? null : row.GetString(6),
+        Status = row.GetString(7)
+    };
+
+    private int Execute(string sql, params (string Name, object? Value)[] parameters)
+    {
+        using var command = CreateCommand(sql, parameters);
+        return command.ExecuteNonQuery();
+    }
+
+    private List<T> Query<T>(string sql, Func<NpgsqlDataReader, T> read,
+        params (string Name, object? Value)[] parameters)
+    {
+        using var command = CreateCommand(sql, parameters);
+        using var reader = command.ExecuteReader();
+        var result = new List<T>();
+        while (reader.Read())
+        {
+            result.Add(read(reader));
+        }
+
+        return result;
+    }
+
+    private NpgsqlCommand CreateCommand(string sql, (string Name, object? Value)[] parameters)
+    {
+        var command = _connection.CreateCommand();
+        command.Transaction = _transaction?.Connection is null ? null : _transaction;
+        command.CommandText = sql;
+        foreach (var (name, value) in parameters)
+        {
+            if (value is null)
+            {
+                command.Parameters.AddWithValue(name, NpgsqlDbType.Text, DBNull.Value);
+            }
+            else
+            {
+                command.Parameters.AddWithValue(name, value);
+            }
+        }
+
+        return command;
+    }
+
+    public void Dispose() => _connection.Dispose();
+}

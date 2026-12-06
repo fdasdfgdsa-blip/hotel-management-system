@@ -3,7 +3,7 @@ namespace HotelManagement.Rooms;
 /// <summary>
 /// Хранилище номеров и резервов в памяти приложения.
 /// </summary>
-public class InMemoryRoomStore
+public class InMemoryRoomStore : IRoomStore
 {
     private readonly Dictionary<Guid, Room> _rooms;
     private readonly List<RoomReservation> _reservations = new();

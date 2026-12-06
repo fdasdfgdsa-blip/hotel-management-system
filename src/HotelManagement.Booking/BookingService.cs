@@ -7,13 +7,13 @@ public class BookingService
 {
     private readonly IRoomCatalogService _roomCatalog;
     private readonly IRoomReservationService _roomReservation;
-    private readonly InMemoryBookingStore _store;
+    private readonly IBookingStore _store;
     private readonly ILogger<BookingService> _logger;
 
     public BookingService(
         IRoomCatalogService roomCatalog,
         IRoomReservationService roomReservation,
-        InMemoryBookingStore store,
+        IBookingStore store,
         ILogger<BookingService> logger)
     {
         _roomCatalog = roomCatalog;
