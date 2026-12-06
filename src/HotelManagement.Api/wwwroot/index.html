@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Гостиница — управление</title>
+  <link rel="stylesheet" href="/hotel.css">
+  <script src="/hotel.js" type="module"></script>
+</head>
+<body>
+  <header class="top">
+    <div class="shell top-inner">
+      <a class="brand" href="#rooms"><span aria-hidden="true">Г</span> Гостиница</a>
+      <nav aria-label="Разделы">
+        <a href="#rooms">Номера</a>
+        <a href="#bookings">Бронирования</a>
+        <a href="#guests">Гости</a>
+        <a href="#services">Услуги</a>
+      </nav>
+    </div>
+  </header>
+  <main class="shell">
+    <p id="notice" role="status" hidden></p>
+    <section id="rooms">
+      <h1>Номерной фонд</h1>
+      <form id="availability-form" class="panel fields">
+        <label>Заезд<input name="checkInDate" type="date" required></label>
+        <label>Выезд<input name="checkOutDate" type="date" required></label>
+        <button>Проверить даты</button>
+      </form>
+      <div id="room-list" class="cards"></div>
+    </section>
+    <section id="bookings" hidden>
+      <h1>Бронирования</h1>
+      <form id="booking-form" class="panel">
+        <h2>Новое бронирование</h2>
+        <div class="fields">
+          <label>Гость<select name="guestId" required></select></label>
+          <label>Номер<select name="roomId" required></select></label>
+          <label>Заезд<input name="checkInDate" type="date" required></label>
+          <label>Выезд<input name="checkOutDate" type="date" required></label>
+        </div>
+        <label>Комментарий <input name="comment" maxlength="500"></label>
+        <button>Забронировать</button>
+      </form>
+      <h2>Журнал бронирований</h2>
+      <div id="booking-list" class="stack"></div>
+    </section>
+    <section id="guests" hidden>
+      <h1>Гости</h1>
+      <form id="guest-form" class="panel fields">
+        <label>Имя гостя<input name="name" maxlength="120" required></label>
+        <button>Зарегистрировать</button>
+      </form>
+      <ul id="guest-list" class="plain-list"></ul>
+    </section>
+    <section id="services" hidden>
+      <h1>Дополнительные услуги</h1>
+      <div id="service-list" class="cards"></div>
+    </section>
+  </main>
+  <dialog id="service-dialog" aria-labelledby="service-title">
+    <form id="service-form">
+      <h2 id="service-title">Услуги бронирования</h2>
+      <ul id="ordered-services" class="plain-list"></ul>
+      <label>Услуга<select name="serviceId" required></select></label>
+      <label>Дата и время<input name="serviceDate" type="datetime-local" required></label>
+      <label>Количество<input name="quantity" type="number" min="1" value="1" required></label>
+      <p class="form-error" role="status" hidden></p>
+      <div class="actions">
+        <button>Добавить</button>
+        <button type="button" class="secondary" id="close-service">Закрыть</button>
+      </div>
+    </form>
+  </dialog>
+</body>
+</html>

@@ -37,6 +37,8 @@ using (var scope = app.Services.CreateScope())
     scope.ServiceProvider.GetRequiredService<HotelStore>().Initialize(SeedData.Rooms);
 }
 
+app.UseDefaultFiles();
+app.UseStaticFiles();
 app.MapHotelEndpoints();
 
 app.UseExceptionHandler(errorApp => errorApp.Run(async context =>

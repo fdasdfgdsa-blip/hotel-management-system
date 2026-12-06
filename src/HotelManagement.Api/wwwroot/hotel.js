@@ -1,0 +1,232 @@
+const byId = id => document.getElementById(id);
+const sections = ['rooms', 'bookings', 'guests', 'services'];
+const money = new Intl.NumberFormat('ru-RU', { style: 'currency', currency: 'RUB', maximumFractionDigits: 2 });
+const day = new Intl.DateTimeFormat('ru-RU', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' });
+const statuses = { Created: 'Забронирован', CheckedIn: 'Гость заселён', CheckedOut: 'Гость выселен', Cancelled: 'Отменён' };
+const errors = {
+  INVALID_REQUEST: 'Проверьте заполнение полей.',
+  INVALID_BOOKING_PERIOD: 'Дата выезда должна быть позже даты заезда.',
+  ROOM_NOT_FOUND: 'Номер не найден.',
+  ROOM_NOT_AVAILABLE: 'Номер недоступен на эти даты.',
+  INVALID_BOOKING_STATUS: 'Операция недоступна для текущего статуса бронирования.',
+  INVALID_SERVICE_DATE: 'Дата услуги должна приходиться на период проживания.',
+  INVALID_QUANTITY: 'Количество должно быть больше нуля.',
+  SERVICE_ALREADY_ADDED: 'Эта услуга уже есть в бронировании.',
+  SERVICE_NOT_FOUND: 'Услуга не найдена.'
+};
+
+const state = { rooms: [], guests: [], services: [], bookings: [], period: null, activeBooking: null };
+const bookingForm = byId('booking-form');
+const serviceDialog = byId('service-dialog');
+
+async function api(path, method = 'GET', body) {
+  const options = { method };
+  if (body !== undefined) {
+    options.headers = { 'Content-Type': 'application/json' };
+    options.body = JSON.stringify(body);
+  }
+  const response = await fetch('/api' + path, options);
+  if (!response.ok) {
+    const error = await response.json().catch(() => ({}));
+    throw new Error(errors[error.errorCode] ?? 'Запрос не выполнен. Проверьте подключение и повторите.');
+  }
+  return response.status === 204 ? undefined : response.json();
+}
+
+function notice(message = '', error = false, target = byId('notice')) {
+  target.hidden = !message;
+  target.textContent = message;
+  target.toggleAttribute('data-error', error);
+}
+
+function element(tag, text, className) {
+  const node = document.createElement(tag);
+  if (text !== undefined) node.textContent = text;
+  if (className) node.className = className;
+  return node;
+}
+
+function action(text, handler, className = 'secondary') {
+  const button = element('button', text, className);
+  button.type = 'button';
+  button.addEventListener('click', () => perform(button, handler));
+  return button;
+}
+
+async function perform(button, operation, target) {
+  button.disabled = true;
+  notice('', false, target);
+  try {
+    await operation();
+  } catch (error) {
+    notice(error.message, true, target);
+  } finally {
+    button.disabled = false;
+  }
+}
+
+function onSubmit(form, handler, target) {
+  form.addEventListener('submit', event => {
+    event.preventDefault();
+    perform(event.submitter ?? form.querySelector('button'), () => handler(Object.fromEntries(new FormData(form))), target);
+  });
+}
+
+function updateOptions(select, items, label, emptyText) {
+  const selected = select.value;
+  select.replaceChildren(new Option(emptyText, ''), ...items.map(item => new Option(label(item), item.id)));
+  if (items.some(item => item.id === selected)) select.value = selected;
+}
+
+function guestName(guest) {
+  return guest.name ?? 'Гость ' + guest.id.slice(0, 8);
+}
+
+function showPage() {
+  const requested = location.hash.slice(1);
+  const page = sections.includes(requested) ? requested : 'rooms';
+  sections.forEach(id => { byId(id).hidden = id !== page; });
+  document.querySelectorAll('nav a').forEach(link => {
+    if (link.hash === '#' + page) link.setAttribute('aria-current', 'page');
+    else link.removeAttribute('aria-current');
+  });
+}
+
+function inputDate(offset) {
+  const date = new Date();
+  date.setDate(date.getDate() + offset);
+  const month = String(date.getMonth() + 1).padStart(2, '0');
+  return date.getFullYear() + '-' + month + '-' + String(date.getDate()).padStart(2, '0');
+}
+
+async function renderRooms() {
+  const period = state.period;
+  const availability = period
+    ? await Promise.all(state.rooms.map(async room =>
+        (await api('/rooms/' + room.id + '/availability?' + new URLSearchParams(period))).available))
+    : state.rooms.map(room => room.isAvailable);
+  if (period !== state.period) return;
+  const cards = state.rooms.map((room, index) => {
+    const available = availability[index];
+    const card = element('article', undefined, 'card');
+    const actions = element('div', undefined, 'actions');
+    const reserve = action('Выбрать', () => {
+      bookingForm.elements.roomId.value = room.id;
+      if (period) {
+        bookingForm.elements.checkInDate.value = period.checkInDate;
+        bookingForm.elements.checkOutDate.value = period.checkOutDate;
+      }
+      location.hash = 'bookings';
+    }, '');
+    const changeAvailability = (text, available) => action(text, async () => {
+      await api('/rooms/' + room.id + '/availability', 'PUT', { available });
+      await refresh();
+      notice(available ? 'Закрытие номера снято.' : 'Номер закрыт для новых броней.');
+    });
+    reserve.disabled = Boolean(period && !available);
+    actions.append(reserve, changeAvailability('Закрыть', false), changeAvailability('Открыть', true));
+    card.append(element('h2', 'Номер ' + room.number), element('p', room.categoryName),
+      element('p', room.floor + ' этаж, мест: ' + room.capacity, 'muted'),
+      element('p', money.format(room.pricePerNight) + ' за ночь'),
+      element('p', (available ? 'Свободен' : 'Недоступен') + (period ? ' на выбранные даты' : ' сегодня'), 'muted'),
+      actions);
+    return card;
+  });
+  byId('room-list').replaceChildren(...cards);
+}
+
+function renderBookings() {
+  const list = byId('booking-list');
+  const rooms = new Map(state.rooms.map(room => [room.id, room.number]));
+  const guests = new Map(state.guests.map(guest => [guest.id, guestName(guest)]));
+  const cards = state.bookings.map(booking => {
+    const path = '/bookings/' + booking.id;
+    const card = element('article', undefined, 'card');
+    const actions = element('div', undefined, 'actions');
+    card.append(element('h3', (guests.get(booking.guestId) ?? 'Гость') + ' — номер ' + (rooms.get(booking.roomId) ?? '')),
+      element('p', day.format(new Date(booking.checkInDate)) + ' — ' + day.format(new Date(booking.checkOutDate))),
+      element('p', (statuses[booking.status] ?? booking.status) + ' · ' + money.format(booking.totalPrice), 'muted'));
+    const transition = (label, route, message) => action(label, async () => {
+      await api(path + '/' + route, 'POST');
+      await refresh();
+      notice(message);
+    });
+    if (booking.status === 'Created') {
+      actions.append(transition('Заселить', 'check-in', 'Гость заселён.'),
+        transition('Отменить бронь', 'cancel', 'Бронирование отменено.'));
+    }
+    if (booking.status === 'CheckedIn') actions.append(transition('Выселить', 'check-out', 'Гость выселен.'));
+    actions.append(action('Услуги', () => openServices(booking)));
+    card.append(actions);
+    return card;
+  });
+  list.replaceChildren(...(cards.length ? cards : [element('p', 'Бронирований пока нет.', 'muted')]));
+}
+
+async function renderOrderedServices(booking) {
+  const ordered = await api('/bookings/' + booking.id + '/services');
+  const rows = ordered.map(service => element('li',
+    service.name + ' × ' + service.quantity + ' — ' + money.format(service.price * service.quantity)));
+  byId('ordered-services').replaceChildren(...(rows.length ? rows : [element('li', 'Услуги ещё не добавлены.')]));
+}
+
+async function openServices(booking) {
+  state.activeBooking = booking;
+  const form = byId('service-form');
+  const active = ['Created', 'CheckedIn'].includes(booking.status);
+  for (const field of form.querySelectorAll('label, button[type="submit"], button:not([type])')) field.hidden = !active;
+  form.reset();
+  form.elements.serviceDate.value = booking.checkInDate + 'T09:00';
+  notice('', false, form.querySelector('.form-error'));
+  await renderOrderedServices(booking);
+  serviceDialog.showModal();
+}
+
+async function refresh() {
+  [state.rooms, state.guests, state.services, state.bookings] =
+    await Promise.all(['/rooms', '/guests', '/services', '/bookings'].map(path => api(path)));
+  updateOptions(bookingForm.elements.guestId, state.guests, guestName, 'Выберите гостя');
+  updateOptions(bookingForm.elements.roomId, state.rooms, room => room.number + ' — ' + room.categoryName, 'Выберите номер');
+  updateOptions(byId('service-form').elements.serviceId, state.services, service => service.name, 'Выберите услугу');
+  byId('guest-list').replaceChildren(...(state.guests.length
+    ? state.guests.map(guest => element('li', guestName(guest))) : [element('li', 'Гостей пока нет.')]));
+  byId('service-list').replaceChildren(...state.services.map(service => {
+    const card = element('article', undefined, 'card');
+    card.append(element('h2', service.name), element('p', money.format(service.price) + ' за единицу'));
+    return card;
+  }));
+  renderBookings();
+  await renderRooms();
+}
+
+for (const form of [bookingForm, byId('availability-form')]) {
+  form.elements.checkInDate.value = inputDate(0);
+  form.elements.checkOutDate.value = inputDate(2);
+}
+onSubmit(byId('availability-form'), async data => {
+  if (data.checkOutDate <= data.checkInDate) throw new Error(errors.INVALID_BOOKING_PERIOD);
+  state.period = data;
+  await renderRooms();
+});
+onSubmit(byId('guest-form'), async data => {
+  const guest = await api('/guests', 'POST', data);
+  byId('guest-form').reset();
+  await refresh();
+  bookingForm.elements.guestId.value = guest.id;
+  notice('Гость зарегистрирован.');
+});
+onSubmit(bookingForm, async data => {
+  await api('/bookings', 'POST', data);
+  bookingForm.elements.comment.value = '';
+  await refresh();
+  notice('Бронирование создано.');
+});
+onSubmit(byId('service-form'), async data => {
+  data.quantity = Number(data.quantity);
+  await api('/bookings/' + state.activeBooking.id + '/services', 'POST', data);
+  await renderOrderedServices(state.activeBooking);
+}, byId('service-form').querySelector('.form-error'));
+byId('close-service').addEventListener('click', () => serviceDialog.close());
+window.addEventListener('hashchange', showPage);
+showPage();
+refresh().catch(error => notice(error.message, true));
