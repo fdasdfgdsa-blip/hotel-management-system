@@ -84,3 +84,7 @@ DTO: `RoomDto`, `ReserveRoomRequest`, `ReserveRoomResult`,
 `BookingModule` использует оба контракта: сначала получает номер
 через `IRoomCatalogService` (для расчёта стоимости), затем
 резервирует его через `IRoomReservationService`.
+
+## Гостевой API
+
+Публичное чтение номеров и каталога услуг доступно через GET /api/rooms и GET /api/services. Остальные маршруты /api требуют HTTP Basic. POST /guest-api/register создаёт гостевой кабинет, GET /guest-api/me возвращает текущего гостя. GET и POST /guest-api/bookings читают и создают собственные брони. POST /guest-api/bookings/{id}/cancel отменяет бронь. GET и POST /guest-api/bookings/{id}/services работают с услугами своей брони. Идентификатор гостя сервер извлекает из защищённого cookie.

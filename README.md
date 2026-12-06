@@ -13,6 +13,7 @@
 Пример для PowerShell. Подставьте имя роли, пароль и порт вашей установки.
 
 ```powershell
+$env:Hotel__AdminPassword = 'YOUR_ADMIN_PASSWORD'
 $env:ConnectionStrings__Hotel = 'Host=localhost;Port=5432;Database=hotel_management;Username=postgres;Password=YOUR_PASSWORD'
 $env:HOTEL_TEST_CONNECTION_STRING = 'Host=localhost;Port=5432;Database=hotel_management_test;Username=postgres;Password=YOUR_PASSWORD'
 dotnet restore
@@ -26,29 +27,9 @@ dotnet run --project src/HotelManagement.Api --no-launch-profile -- --urls http:
 Откройте в браузере http://localhost:5282. В интерфейсе доступны номера,
 бронирования, гости и услуги. Для альтернативного запуска см. [Docker](docs/deployment.md).
 
-## Пример запроса к API
+## Вход в систему
 
-Во втором окне PowerShell выполните:
-
-```powershell
-$api = 'http://localhost:5282/api'
-Invoke-RestMethod "$api/rooms"
-$guest = Invoke-RestMethod "$api/guests" -Method Post -ContentType 'application/json' -Body '{"name":"Demo Guest"}'
-$room = '11111111-1111-1111-1111-111111111101'
-$arrival = (Get-Date).AddDays(1).ToString('yyyy-MM-dd')
-$departure = (Get-Date).AddDays(3).ToString('yyyy-MM-dd')
-$request = @{
-    guestId = $guest.id
-    roomId = $room
-    checkInDate = $arrival
-    checkOutDate = $departure
-} | ConvertTo-Json
-$booking = Invoke-RestMethod "$api/bookings" -Method Post -ContentType 'application/json' -Body $request
-Invoke-RestMethod "$api/bookings/$($booking.id)"
-Invoke-RestMethod "$api/bookings/$($booking.id)/cancel" -Method Post
-```
-
-Учебный API предназначен для локального запуска с демонстрационными данными. Идентификация пользователей и контроль прав по ролям в этой версии отсутствуют.
+По адресу http://localhost:5282/ гость вводит имя, подбирает номер и управляет своими бронированиями в этом браузере. Кабинет связан с защищённым cookie на 30 дней. Для другого гостя используйте отдельный профиль браузера. Администратор открывает http://localhost:5282/admin/ и вводит логин admin и пароль из Hotel__AdminPassword. Базовые HTTP-учётные данные предназначены для локальной демонстрации. Для удалённого размещения требуется HTTPS.
 
 - [Руководство пользователя](docs/user-guide.md)
 - [Контракт HTTP API](docs/contracts.md)
