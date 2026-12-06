@@ -36,9 +36,6 @@ BookingModule → RoomModule → BookingModule
 
 Ожидается: резервирование отклонено; бронирование не создано.
 
-Проверка добавления услуги (`ServiceModule`) будет добавлена после
-реализации модуля услуг.
-
 **Сценарий 3. Проверка API** через `WebApplicationFactory`:
 коды ответов `201`, `400`, `404`, `409`, `415` для `POST /api/bookings`
 и `404` для `GET /api/bookings/{id}`.
@@ -52,6 +49,14 @@ BookingModule → RoomModule → BookingModule
 | | `BookingServiceTests` | 4 |
 | `HotelManagement.IntegrationTests` | `BookingRoomIntegrationTests` | 3 |
 | | `BookingApiTests` | 5 |
+| | `HotelWorkflowTests` | 3 |
+
+`HotelWorkflowTests` проверяет сохранение бронирования и услуг во втором
+экземпляре API, запрет дублирующей услуги, освобождение резерва после отмены,
+конкурирующие бронирования и допустимые переходы при заселении и выселении.
+HTTP-тесты подключаются к отдельной PostgreSQL-базе по переменной
+`HOTEL_TEST_CONNECTION_STRING`. Каждый экземпляр тестовой среды создаёт
+свою схему и удаляет её при завершении.
 
 ## 15.3. Проверка сборки
 

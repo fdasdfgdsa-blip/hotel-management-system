@@ -56,12 +56,9 @@ RoomModule
 | Microsoft.NET.Test.Sdk | 17.12.0 | `tests/*` | Запуск тестов командой `dotnet test` |
 | coverlet.collector | 6.0.2 | `tests/*` | Сбор покрытия кода (добавлен шаблоном) |
 | Microsoft.AspNetCore.Mvc.Testing | 9.0.0 | `IntegrationTests` | Тесты API через `WebApplicationFactory` |
+| Npgsql | 9.0.4 | `HotelManagement.Api` | Драйвер PostgreSQL |
+| PostgreSQL | Проверено на 18.3 | Сервер БД | Хранение данных и транзакции |
 | Git | — | — | Контроль версий |
 
 Версии пакетов зафиксированы в файлах `.csproj`.
-
-Данные сейчас хранятся в памяти приложения (`InMemoryRoomStore`,
-`InMemoryBookingStore`). Entity Framework Core и SQLite, указанные
-на этапе проектирования, будут подключены при переходе к хранению
-данных в базе.
 

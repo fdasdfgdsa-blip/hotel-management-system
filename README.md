@@ -1,58 +1,54 @@
 # Информационная система управления гостиницей
 
-Веб-API на ASP.NET Core (.NET 9) для бронирования номеров гостиницы.
-Реализованы модули номерного фонда (`RoomModule`) и бронирования
-(`BookingModule`). Описание точек входа — в `docs/contracts.md`.
+Веб-API на C# и ASP.NET Core (.NET 9). Система ведёт каталог номеров, карточки гостей, бронирования и дополнительные услуги. При запуске создаётся таблицы PostgreSQL и добавляются три номера и две услуги.
 
-# Инструкция сборки и запуска
+## Сборка и запуск
 
-## Требования
+Из корня проекта с установленным .NET SDK 9 и работающим PostgreSQL выполните команды.
+Сначала создайте пустую базу `hotel_management` через pgAdmin или командой
+`createdb -U postgres hotel_management`. Для интеграционных тестов создайте
+отдельную базу `hotel_management_test`. Используйте роль с правом создавать
+таблицы и схемы в этих базах.
 
-Для запуска проекта необходимы:
+Пример для PowerShell. Подставьте имя роли, пароль и порт вашей установки.
 
-- .NET SDK 9;
-- Git;
-- одна из сред разработки:
-  - Visual Studio 2022 (версия 17.12 или новее);
-  - JetBrains Rider 2024.3 или новее;
-  - Visual Studio Code с расширением C# Dev Kit.
-
-Проверка версии .NET:
-
-```bash
-dotnet --version
-```
-
-## Получение проекта
-
-```bash
-git clone https://github.com/fdasdfgdsa-blip/hotel-management-system.git
-cd hotel-management-system
-```
-
-## Восстановление зависимостей
-
-```bash
+```powershell
+$env:ConnectionStrings__Hotel = 'Host=localhost;Port=5432;Database=hotel_management;Username=postgres;Password=YOUR_PASSWORD'
+$env:HOTEL_TEST_CONNECTION_STRING = 'Host=localhost;Port=5432;Database=hotel_management_test;Username=postgres;Password=YOUR_PASSWORD'
 dotnet restore
+dotnet build --no-restore
+dotnet test --no-build
+dotnet run --project src/HotelManagement.Api --no-launch-profile -- --urls http://localhost:5282
 ```
 
-## Сборка
+Проект можно открыть из файла `HotelManagement.sln` в Visual Studio, Rider или VS Code с C# Dev Kit. Приложение создаёт таблицы в указанной базе при первом запуске. Пароль хранится в настройках окружения.
 
-```bash
-dotnet build
+## Пример работы
+
+Во втором окне PowerShell выполните:
+
+```powershell
+$api = 'http://localhost:5282/api'
+Invoke-RestMethod "$api/rooms"
+$guest = Invoke-RestMethod "$api/guests" -Method Post -ContentType 'application/json' -Body '{"name":"Demo Guest"}'
+$room = '11111111-1111-1111-1111-111111111101'
+$arrival = (Get-Date).AddDays(1).ToString('yyyy-MM-dd')
+$departure = (Get-Date).AddDays(3).ToString('yyyy-MM-dd')
+$request = @{
+    guestId = $guest.id
+    roomId = $room
+    checkInDate = $arrival
+    checkOutDate = $departure
+} | ConvertTo-Json
+$booking = Invoke-RestMethod "$api/bookings" -Method Post -ContentType 'application/json' -Body $request
+Invoke-RestMethod "$api/bookings/$($booking.id)"
+Invoke-RestMethod "$api/bookings/$($booking.id)/cancel" -Method Post
 ```
 
-## Выполнение тестов
+Учебный API предназначен для локального запуска с демонстрационными данными. Идентификация пользователей и контроль прав по ролям в этой версии отсутствуют.
 
-```bash
-dotnet test
-```
-
-## Запуск
-
-```bash
-dotnet run --project src/HotelManagement.Api
-```
-
-После запуска API доступно по адресу `http://localhost:5282`,
-список номеров: `http://localhost:5282/api/rooms`.
+- [Контракт HTTP API](docs/contracts.md)
+- [База данных и транзакции](docs/database.md)
+- [Архитектура](docs/architecture.md)
+- [Проверка результата](docs/testing.md)
+- [Итоговый отчёт о доработке](docs/completion.md)
