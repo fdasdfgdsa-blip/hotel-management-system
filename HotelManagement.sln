@@ -3,6 +3,8 @@ Microsoft Visual Studio Solution File, Format Version 12.00
 # Visual Studio Version 17
 VisualStudioVersion = 17.0.31903.59
 MinimumVisualStudioVersion = 10.0.40219.1
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "HotelManagement.Api", "src\HotelManagement.Api\HotelManagement.Api.csproj", "{1637A0A1-59E0-4F8A-A1EC-496CDEA6F3B0}"
+EndProject
 Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "src", "src", "{827E0CD3-B72D-47B6-A68D-7590B98EB39B}"
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "HotelManagement.Contracts", "src\HotelManagement.Contracts\HotelManagement.Contracts.csproj", "{68223A47-0718-44BA-8585-64E75881503F}"
@@ -14,8 +16,6 @@ EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "HotelManagement.Services", "src\HotelManagement.Services\HotelManagement.Services.csproj", "{48784840-DE1E-4DCD-8FDD-54B158A6F410}"
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "HotelManagement.Guests", "src\HotelManagement.Guests\HotelManagement.Guests.csproj", "{0D76C366-DDAA-413C-BB9E-5774E714D0ED}"
-EndProject
-Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "HotelManagement.Api", "src\HotelManagement.Api\HotelManagement.Api.csproj", "{1637A0A1-59E0-4F8A-A1EC-496CDEA6F3B0}"
 EndProject
 Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "tests", "tests", "{0AB3BF05-4346-4AA6-1389-037BE0695223}"
 EndProject
