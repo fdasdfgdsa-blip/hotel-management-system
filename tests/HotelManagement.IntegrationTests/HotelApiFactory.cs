@@ -1,0 +1,48 @@
+using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.Mvc.Testing;
+using Npgsql;
+
+namespace HotelManagement.IntegrationTests;
+
+public sealed class HotelApiFactory : WebApplicationFactory<Program>
+{
+    private readonly string _schema = $"hotel_test_{Guid.NewGuid():N}";
+    private readonly string _connectionString;
+
+    public HotelApiFactory()
+    {
+        string baseConnectionString = Environment.GetEnvironmentVariable("HOTEL_TEST_CONNECTION_STRING")
+            ?? throw new InvalidOperationException("Set HOTEL_TEST_CONNECTION_STRING to a PostgreSQL test database.");
+        var builder = new NpgsqlConnectionStringBuilder(baseConnectionString)
+        {
+            SearchPath = _schema,
+            Pooling = false
+        };
+        _connectionString = builder.ConnectionString;
+        Execute($"CREATE SCHEMA {_schema}");
+    }
+
+    protected override void ConfigureWebHost(IWebHostBuilder builder) =>
+        builder.UseSetting("ConnectionStrings:Hotel", _connectionString);
+
+    public WebApplicationFactory<Program> Reopen() =>
+        new WebApplicationFactory<Program>().WithWebHostBuilder(builder =>
+            builder.UseSetting("ConnectionStrings:Hotel", _connectionString));
+
+    protected override void Dispose(bool disposing)
+    {
+        base.Dispose(disposing);
+        if (disposing)
+        {
+            Execute($"DROP SCHEMA IF EXISTS {_schema} CASCADE");
+        }
+    }
+
+    private void Execute(string sql)
+    {
+        using var connection = new NpgsqlConnection(_connectionString);
+        connection.Open();
+        using var command = new NpgsqlCommand(sql, connection);
+        command.ExecuteNonQuery();
+    }
+}

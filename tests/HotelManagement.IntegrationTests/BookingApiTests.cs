@@ -1,20 +1,19 @@
 using System.Net;
 using System.Net.Http.Json;
 using HotelManagement.Contracts;
-using Microsoft.AspNetCore.Mvc.Testing;
 
 namespace HotelManagement.IntegrationTests;
 
 /// <summary>
 /// Проверка обработки запросов POST /api/bookings через HTTP.
 /// </summary>
-public class BookingApiTests : IClassFixture<WebApplicationFactory<Program>>
+public class BookingApiTests : IClassFixture<HotelApiFactory>
 {
     private const string RoomId = "11111111-1111-1111-1111-111111111102";
 
     private readonly HttpClient _client;
 
-    public BookingApiTests(WebApplicationFactory<Program> factory)
+    public BookingApiTests(HotelApiFactory factory)
     {
         _client = factory.CreateClient();
     }

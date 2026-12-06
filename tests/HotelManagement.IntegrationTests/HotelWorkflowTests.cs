@@ -1,0 +1,85 @@
+using System.Net;
+using System.Net.Http.Json;
+using HotelManagement.Contracts;
+
+namespace HotelManagement.IntegrationTests;
+
+public sealed class HotelWorkflowTests
+{
+    private static readonly Guid RoomId = Guid.Parse("11111111-1111-1111-1111-111111111101");
+    private static readonly Guid BreakfastId = Guid.Parse("33333333-3333-3333-3333-333333333301");
+
+    [Fact]
+    public async Task BookingAndServicesPersistAndCancellationReleasesRoom()
+    {
+        using var factory = new HotelApiFactory();
+        using var client = factory.CreateClient();
+        var guestResponse = await client.PostAsJsonAsync("/api/guests", new { name = "Тестовый гость" });
+        Assert.Equal(HttpStatusCode.Created, guestResponse.StatusCode);
+        var guest = await guestResponse.Content.ReadFromJsonAsync<GuestDto>();
+        Assert.NotNull(guest);
+
+        var request = new CreateBookingRequest(guest.Id, RoomId,
+            new DateOnly(2028, 1, 10), new DateOnly(2028, 1, 12), null);
+        var response = await client.PostAsJsonAsync("/api/bookings", request);
+        Assert.Equal(HttpStatusCode.Created, response.StatusCode);
+        var booking = await response.Content.ReadFromJsonAsync<BookingDto>();
+        Assert.NotNull(booking);
+        Assert.Equal(5000m, booking.TotalPrice);
+
+        string path = $"/api/bookings/{booking.Id}";
+        var service = new AddServiceRequest(BreakfastId, 2, new DateTime(2028, 1, 11, 8, 0, 0));
+        Assert.Equal(HttpStatusCode.Created, (await client.PostAsJsonAsync($"{path}/services", service)).StatusCode);
+        Assert.Equal(HttpStatusCode.Conflict, (await client.PostAsJsonAsync($"{path}/services", service)).StatusCode);
+
+        using var reopened = factory.Reopen();
+        using var secondClient = reopened.CreateClient();
+        Assert.Equal(booking, await secondClient.GetFromJsonAsync<BookingDto>(path));
+        var savedServices = await secondClient.GetFromJsonAsync<BookedServiceDto[]>($"{path}/services");
+        Assert.Equal(2, Assert.Single(savedServices!).Quantity);
+        Assert.Equal(HttpStatusCode.Conflict, (await secondClient.PostAsJsonAsync("/api/bookings", request)).StatusCode);
+
+        Assert.Equal(HttpStatusCode.OK, (await secondClient.PostAsync($"{path}/cancel", null)).StatusCode);
+        Assert.Equal("Cancelled", (await secondClient.GetFromJsonAsync<BookingDto>(path))?.Status);
+        Assert.Equal(HttpStatusCode.Conflict, (await secondClient.PostAsync($"{path}/check-in", null)).StatusCode);
+        Assert.Equal(HttpStatusCode.Created, (await secondClient.PostAsJsonAsync("/api/bookings", request)).StatusCode);
+    }
+
+    [Fact]
+    public async Task TwoConcurrentBookingsYieldOneReservation()
+    {
+        using var factory = new HotelApiFactory();
+        using var client = factory.CreateClient();
+        var request = new CreateBookingRequest(Guid.NewGuid(), RoomId,
+            new DateOnly(2028, 2, 10), new DateOnly(2028, 2, 12), null);
+        var responses = await Task.WhenAll(
+            client.PostAsJsonAsync("/api/bookings", request),
+            client.PostAsJsonAsync("/api/bookings", request));
+        Assert.Equal(new[] { HttpStatusCode.Created, HttpStatusCode.Conflict },
+            responses.Select(response => response.StatusCode).OrderBy(status => status).ToArray());
+    }
+
+    [Fact]
+    public async Task CheckInAndCheckOutRequireExpectedStatusAndBlockedRoomRejectsBookings()
+    {
+        using var factory = new HotelApiFactory();
+        using var client = factory.CreateClient();
+        var request = new CreateBookingRequest(Guid.NewGuid(), RoomId,
+            new DateOnly(2028, 3, 10), new DateOnly(2028, 3, 12), null);
+        string roomPath = $"/api/rooms/{RoomId}/availability";
+        Assert.Equal(HttpStatusCode.NoContent,
+            (await client.PutAsJsonAsync(roomPath, new { available = false })).StatusCode);
+        Assert.Equal(HttpStatusCode.Conflict, (await client.PostAsJsonAsync("/api/bookings", request)).StatusCode);
+        Assert.Equal(HttpStatusCode.NoContent,
+            (await client.PutAsJsonAsync(roomPath, new { available = true })).StatusCode);
+        var response = await client.PostAsJsonAsync("/api/bookings", request);
+        Assert.Equal(HttpStatusCode.Created, response.StatusCode);
+        string path = response.Headers.Location!.ToString();
+
+        Assert.Equal(HttpStatusCode.Conflict, (await client.PostAsync($"{path}/check-out", null)).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await client.PostAsync($"{path}/check-in", null)).StatusCode);
+        Assert.Equal(HttpStatusCode.Conflict, (await client.PostAsync($"{path}/cancel", null)).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await client.PostAsync($"{path}/check-out", null)).StatusCode);
+        Assert.Equal("CheckedOut", (await client.GetFromJsonAsync<BookingDto>(path))?.Status);
+    }
+}
