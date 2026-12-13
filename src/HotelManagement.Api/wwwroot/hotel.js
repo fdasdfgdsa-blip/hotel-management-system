@@ -187,6 +187,7 @@ async function renderRooms() {
 }
 
 const filters = byId('filters');
+filters.onsubmit = event => event.preventDefault();
 for (const [value, name] of Object.entries(statuses)) filters.elements.status.add(new Option(name,value));
 filters.oninput = event => {
   if (event.target === filters.elements.query) delete filters.dataset.guest;
