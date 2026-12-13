@@ -104,7 +104,7 @@ internal static class HotelAccess
             }
 
             transaction.Commit();
-            return Results.Json(result.Booking, statusCode: 201);
+            return Results.Json(store.Find(result.Booking!.Id)!.ToDto(), statusCode: 201);
         });
         group.MapPost("/bookings/{id:guid}/cancel", (Guid id, HttpContext context, HotelStore store) =>
         {

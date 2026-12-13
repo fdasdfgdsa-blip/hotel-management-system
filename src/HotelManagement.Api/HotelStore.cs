@@ -95,13 +95,18 @@ internal sealed partial class HotelStore : IBookingStore, IRoomStore, IGuestStor
             """, ("@id", booking.Id), ("@guest", booking.GuestId), ("@room", booking.RoomId),
             ("@arrival", booking.CheckInDate), ("@departure", booking.CheckOutDate), ("@total", booking.TotalPrice),
             ("@comment", booking.Comment), ("@status", booking.Status));
+        Execute("INSERT INTO booking_history(booking_id,status) VALUES (@id,'Created')", ("@id", booking.Id));
     }
+
+    public object History(Guid id) => Query(
+        "SELECT status, changed_at FROM booking_history WHERE booking_id=@id ORDER BY changed_at",
+        row => new { status = row.GetString(0), at = row.GetDateTime(1) }, ("@id", id));
 
     public HotelBooking? Find(Guid id) =>
         Query(BookingSelect + " WHERE id = @id", ReadBooking, ("@id", id)).SingleOrDefault();
 
     private const string BookingSelect =
-        "SELECT id, guest_id, room_id, arrival, departure, total, comment, status FROM bookings";
+        "SELECT id, guest_id, room_id, arrival, departure, total, comment, status, created_at, updated_at, arrived_at, departed_at FROM bookings";
 
     private static Room ReadRoom(NpgsqlDataReader row) => new()
     {
@@ -122,7 +127,11 @@ internal sealed partial class HotelStore : IBookingStore, IRoomStore, IGuestStor
         CheckOutDate = row.GetFieldValue<DateOnly>(4),
         TotalPrice = row.GetDecimal(5),
         Comment = row.IsDBNull(6) ? null : row.GetString(6),
-        Status = row.GetString(7)
+        Status = row.GetString(7),
+        CreatedAt = row.IsDBNull(8) ? null : row.GetDateTime(8),
+        UpdatedAt = row.IsDBNull(9) ? null : row.GetDateTime(9),
+        ArrivedAt = row.IsDBNull(10) ? null : row.GetDateTime(10),
+        DepartedAt = row.IsDBNull(11) ? null : row.GetDateTime(11)
     };
 
     private int Execute(string sql, params (string Name, object? Value)[] parameters)

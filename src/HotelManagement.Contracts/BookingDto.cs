@@ -7,4 +7,5 @@ public record BookingDto(
     DateOnly CheckInDate,
     DateOnly CheckOutDate,
     decimal TotalPrice,
-    string Status);
+    string Status, string? Comment = null, DateTime? CreatedAt = null, DateTime? UpdatedAt = null,
+    DateTime? ArrivedAt = null, DateTime? DepartedAt = null);

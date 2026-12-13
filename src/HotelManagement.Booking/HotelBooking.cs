@@ -20,8 +20,13 @@ public class HotelBooking
 
     public string Status { get; init; } = BookingStatuses.Created;
 
+    public DateTime? CreatedAt { get; init; }
+    public DateTime? UpdatedAt { get; init; }
+    public DateTime? ArrivedAt { get; init; }
+    public DateTime? DepartedAt { get; init; }
+
     public BookingDto ToDto()
     {
-        return new BookingDto(Id, GuestId, RoomId, CheckInDate, CheckOutDate, TotalPrice, Status);
+        return new BookingDto(Id, GuestId, RoomId, CheckInDate, CheckOutDate, TotalPrice, Status, Comment, CreatedAt, UpdatedAt, ArrivedAt, DepartedAt);
     }
 }

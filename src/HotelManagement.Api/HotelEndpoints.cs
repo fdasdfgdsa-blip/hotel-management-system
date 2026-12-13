@@ -9,6 +9,7 @@ internal static class HotelEndpoints
 {
     public static void MapHotelEndpoints(this WebApplication app)
     {
+        app.MapGet("/api/bookings/{id:guid}/history", (Guid id, HotelStore store) => store.History(id));
         app.MapGet("/api/rooms/{id:guid}", async (
             Guid id, IRoomCatalogService catalog, CancellationToken cancellationToken) =>
         {

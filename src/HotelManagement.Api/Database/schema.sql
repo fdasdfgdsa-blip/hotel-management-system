@@ -44,3 +44,11 @@ END $$;
 ALTER TABLE bookings ADD COLUMN IF NOT EXISTS arrived_at timestamptz,
  ADD COLUMN IF NOT EXISTS departed_at timestamptz;
 CREATE INDEX IF NOT EXISTS occupied_rooms ON bookings(room_id) WHERE status='CheckedIn';
+
+ALTER TABLE bookings ADD COLUMN IF NOT EXISTS created_at timestamptz,
+ ADD COLUMN IF NOT EXISTS updated_at timestamptz;
+ALTER TABLE bookings ALTER COLUMN created_at SET DEFAULT now(), ALTER COLUMN updated_at SET DEFAULT now();
+CREATE TABLE IF NOT EXISTS booking_history(
+ booking_id uuid REFERENCES bookings(id), status text NOT NULL, changed_at timestamptz NOT NULL DEFAULT clock_timestamp()
+);
+CREATE INDEX IF NOT EXISTS history_booking ON booking_history(booking_id,changed_at);

@@ -98,7 +98,7 @@ app.MapPost("/api/bookings", async (
     if (result.Success)
     {
         transaction.Commit();
-        return Results.Created($"/api/bookings/{result.Booking.Id}", result.Booking);
+        return Results.Created($"/api/bookings/{result.Booking.Id}", store.Find(result.Booking.Id)!.ToDto());
     }
 
     var error = new { errorCode = result.ErrorCode };
