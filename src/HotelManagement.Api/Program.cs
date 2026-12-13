@@ -106,7 +106,7 @@ app.MapPost("/api/bookings", async (
     }
 
     using var transaction = store.Begin();
-        store.LockRate(request.RoomId);
+    store.LockRate(request.RoomId);
     var result = await bookings.CreateAsync(request, cancellationToken);
     if (result.Success)
     {

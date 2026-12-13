@@ -104,7 +104,7 @@ internal static class HotelAccess
             }
 
             using var transaction = store.Begin();
-        store.LockRate(request.RoomId);
+            store.LockRate(request.RoomId);
             var result = await bookings.CreateAsync(new CreateBookingRequest(id, request.RoomId,
                 request.CheckInDate, request.CheckOutDate, null), token);
             if (!result.Success)
