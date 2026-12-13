@@ -88,7 +88,6 @@ internal sealed partial class HotelStore : IBookingStore, IRoomStore, IGuestStor
 
     public void Add(HotelBooking booking)
     {
-        Execute("INSERT INTO guests (id) VALUES (@id) ON CONFLICT DO NOTHING", ("@id", booking.GuestId));
         Execute("""
             INSERT INTO bookings VALUES (@id, @guest, @room, @arrival, @departure, @total, @comment, @status)
             """, ("@id", booking.Id), ("@guest", booking.GuestId), ("@room", booking.RoomId),

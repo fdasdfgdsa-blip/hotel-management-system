@@ -89,6 +89,10 @@ app.MapPost("/api/bookings", async (
     HotelStore store,
     CancellationToken cancellationToken) =>
 {
+    if (request.GuestId == Guid.Empty || request.Comment?.Length > 500)
+        return HotelEndpoints.Error(BookingErrorCodes.InvalidRequest);
+    if (store.GetGuest(request.GuestId) is null)
+        return HotelEndpoints.Error("GUEST_NOT_FOUND");
     using var transaction = store.Begin();
     var result = await bookings.CreateAsync(request, cancellationToken);
     if (result.Success)

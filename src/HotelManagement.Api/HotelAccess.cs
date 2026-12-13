@@ -94,6 +94,7 @@ internal static class HotelAccess
                 return Results.Unauthorized();
             }
 
+            if (store.GetGuest(id) is null) return Results.Unauthorized();
             using var transaction = store.Begin();
             var result = await bookings.CreateAsync(new CreateBookingRequest(id, request.RoomId,
                 request.CheckInDate, request.CheckOutDate, null), token);

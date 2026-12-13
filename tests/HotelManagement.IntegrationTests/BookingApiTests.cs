@@ -55,7 +55,7 @@ public class BookingApiTests : IClassFixture<HotelApiFactory>
     public async Task PostBooking_SameRoomTwice_ReturnsCreatedThenConflict()
     {
         var request = new CreateBookingRequest(
-            Guid.NewGuid(),
+            await HotelApiFactory.RegisterAsync(_client),
             Guid.Parse("11111111-1111-1111-1111-111111111101"),
             DateOnly.FromDateTime(DateTime.Today).AddDays(0),
             DateOnly.FromDateTime(DateTime.Today).AddDays(2),
@@ -77,7 +77,7 @@ public class BookingApiTests : IClassFixture<HotelApiFactory>
     public async Task PostBooking_UnknownRoom_ReturnsNotFound()
     {
         var request = new CreateBookingRequest(
-            Guid.NewGuid(), Guid.NewGuid(), DateOnly.FromDateTime(DateTime.Today).AddDays(0), DateOnly.FromDateTime(DateTime.Today).AddDays(2), null);
+            await HotelApiFactory.RegisterAsync(_client), Guid.NewGuid(), DateOnly.FromDateTime(DateTime.Today).AddDays(0), DateOnly.FromDateTime(DateTime.Today).AddDays(2), null);
 
         var response = await _client.PostAsJsonAsync("/api/bookings", request);
 

@@ -51,7 +51,7 @@ public sealed class HotelWorkflowTests
     {
         using var factory = new HotelApiFactory();
         using var client = factory.CreateClient();
-        var request = new CreateBookingRequest(Guid.NewGuid(), RoomId,
+        var request = new CreateBookingRequest(await HotelApiFactory.RegisterAsync(client), RoomId,
             DateOnly.FromDateTime(DateTime.Today).AddDays(0), DateOnly.FromDateTime(DateTime.Today).AddDays(2), null);
         var responses = await Task.WhenAll(
             client.PostAsJsonAsync("/api/bookings", request),
@@ -65,7 +65,7 @@ public sealed class HotelWorkflowTests
     {
         using var factory = new HotelApiFactory();
         using var client = factory.CreateClient();
-        var request = new CreateBookingRequest(Guid.NewGuid(), RoomId,
+        var request = new CreateBookingRequest(await HotelApiFactory.RegisterAsync(client), RoomId,
             DateOnly.FromDateTime(DateTime.Today).AddDays(0), DateOnly.FromDateTime(DateTime.Today).AddDays(2), null);
         string roomPath = $"/api/rooms/{RoomId}/availability";
         Assert.Equal(HttpStatusCode.NoContent,

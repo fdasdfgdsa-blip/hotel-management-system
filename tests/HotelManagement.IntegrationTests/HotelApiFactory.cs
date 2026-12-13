@@ -1,6 +1,7 @@
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Npgsql;
+using System.Net.Http.Json;
 
 namespace HotelManagement.IntegrationTests;
 
@@ -29,6 +30,13 @@ public sealed class HotelApiFactory : WebApplicationFactory<Program>
     {
         base.ConfigureClient(client);
         AuthorizeAdmin(client);
+    }
+
+    public static async Task<Guid> RegisterAsync(HttpClient client)
+    {
+        var response = await client.PostAsJsonAsync("/api/guests", new { name = "Тестовый гость" });
+        response.EnsureSuccessStatusCode();
+        return (await response.Content.ReadFromJsonAsync<HotelManagement.Contracts.GuestDto>())!.Id;
     }
 
     public static void AuthorizeAdmin(HttpClient client)
