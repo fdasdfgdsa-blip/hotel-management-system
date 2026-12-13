@@ -303,7 +303,7 @@ async function refresh() {
   state.inventory = await api('/manage/rooms');
   [state.rooms, state.guests, state.services, state.bookings] =
     await Promise.all(['/rooms', '/guests', '/services', '/bookings'].map(path => api(path)));
-  updateOptions(bookingForm.elements.guestId, state.guests, guestName, 'Выберите гостя');
+  updateOptions(bookingForm.elements.guestId, state.guests, guest => guestName(guest) + ' · ' + guest.id.slice(0,8), 'Выберите гостя');
   updateOptions(bookingForm.elements.roomId, state.rooms, room => room.number + ' — ' + room.categoryName + ' · ' + room.pricePerNight + ' ₽/ночь', 'Выберите номер');
   updateOptions(byId('service-form').elements.serviceId, state.services, service => service.name, 'Выберите услугу');
   updateOptions(filters.elements.room, state.inventory, item => item.number, 'Все номера');
