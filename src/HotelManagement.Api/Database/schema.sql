@@ -55,3 +55,6 @@ CREATE INDEX IF NOT EXISTS history_booking ON booking_history(booking_id,changed
 
 ALTER TABLE booking_services DROP CONSTRAINT IF EXISTS booking_services_booking_id_service_id_key;
 CREATE UNIQUE INDEX IF NOT EXISTS one_service_per_day ON booking_services(booking_id,service_id,(service_date::date));
+
+ALTER TABLE rooms ADD COLUMN IF NOT EXISTS archived boolean NOT NULL DEFAULT false;
+CREATE TABLE IF NOT EXISTS categories(name text PRIMARY KEY);

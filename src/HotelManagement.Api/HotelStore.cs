@@ -36,6 +36,7 @@ internal sealed partial class HotelStore : IBookingStore, IRoomStore, IGuestStor
                 ("@floor", room.Floor), ("@price", room.PricePerNight), ("@capacity", room.Capacity));
         }
 
+        Execute("INSERT INTO categories SELECT DISTINCT category FROM rooms ON CONFLICT DO NOTHING");
         Execute("""
             INSERT INTO services VALUES
               ('33333333-3333-3333-3333-333333333301', 'Завтрак', '500'),
@@ -52,10 +53,10 @@ internal sealed partial class HotelStore : IBookingStore, IRoomStore, IGuestStor
     }
 
     IReadOnlyList<Room> IRoomStore.GetAll() =>
-        Query("SELECT id, number, category, floor, price, capacity FROM rooms", ReadRoom);
+        Query("SELECT id, number, category, floor, price, capacity FROM rooms WHERE NOT archived", ReadRoom);
 
     Room? IRoomStore.Find(Guid id) =>
-        Query("SELECT id, number, category, floor, price, capacity FROM rooms WHERE id = @id",
+        Query("SELECT id, number, category, floor, price, capacity FROM rooms WHERE id = @id AND NOT archived",
             ReadRoom, ("@id", id)).SingleOrDefault();
 
     public bool IsFree(Guid roomId, DateOnly date) =>
@@ -72,7 +73,8 @@ internal sealed partial class HotelStore : IBookingStore, IRoomStore, IGuestStor
         return Execute("""
             INSERT INTO reservations (booking_id, room_id, arrival, departure)
             SELECT @booking, @room, @arrival, @departure
-            WHERE NOT EXISTS (SELECT 1 FROM bookings WHERE room_id=@room AND status='CheckedIn' AND departure<=@today)
+            WHERE EXISTS (SELECT FROM rooms WHERE id=@room AND NOT archived)
+              AND NOT EXISTS (SELECT 1 FROM bookings WHERE room_id=@room AND status='CheckedIn' AND departure<=@today)
               AND NOT EXISTS (SELECT 1 FROM blocked_rooms WHERE room_id = @room)
               AND NOT EXISTS (
                 SELECT 1 FROM reservations

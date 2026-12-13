@@ -53,6 +53,7 @@ app.UseDefaultFiles();
 app.UseStaticFiles();
 app.MapHotelEndpoints();
 app.MapGuestArea();
+app.MapManagement();
 
 app.UseExceptionHandler(errorApp => errorApp.Run(async context =>
 {
