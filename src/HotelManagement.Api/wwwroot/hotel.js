@@ -175,11 +175,49 @@ async function renderRooms() {
   byId('room-list').replaceChildren(...cards);
 }
 
+const filters = byId('filters');
+for (const [value, name] of Object.entries(statuses)) filters.elements.status.add(new Option(name,value));
+filters.oninput = () => {
+  delete filters.dataset.guest;
+  renderBookings();
+};
+filters.onreset = () => {
+  delete filters.dataset.guest;
+  queueMicrotask(renderBookings);
+};
+function renderGuests() {
+  const query = byId('guest-search').value.trim().toLowerCase();
+  const items = state.guests.filter(g => guestName(g).toLowerCase().includes(query)).map(g => {
+    const item = element('li', guestName(g) + ' · ' + g.id.slice(0,8) + ' ');
+    item.append(action('Изменить имя', async () => {
+      const name = prompt('Имя гостя', g.name || '');
+      if (name === null) return;
+      await api('/guests/' + g.id, 'PUT', { name });
+      await refresh();
+    }), action('История гостя', () => {
+      filters.reset();
+      filters.dataset.guest = g.id;
+      filters.elements.query.value = guestName(g);
+      renderBookings();
+      location.hash = 'bookings';
+    }));
+    return item;
+  });
+  byId('guest-list').replaceChildren(...(items.length ? items : [element('li','Гостей не найдено')]));
+}
+byId('guest-search').oninput = renderGuests;
+const stamp = value => value ? new Date(value).toLocaleString('ru-RU') : 'нет данных';
 function renderBookings() {
   const list = byId('booking-list');
   const rooms = new Map(state.inventory.map(room => [room.id, room.number]));
   const guests = new Map(state.guests.map(guest => [guest.id, guestName(guest)]));
-  const cards = state.bookings.map(booking => {
+  const f = Object.fromEntries(new FormData(filters));
+  const cards = state.bookings.filter(b =>
+    (!filters.dataset.guest || b.guestId === filters.dataset.guest) &&
+    (guests.get(b.guestId) || '').toLowerCase().includes(f.query.trim().toLowerCase()) &&
+    (!f.room || b.roomId === f.room) && (!f.status || b.status === f.status) &&
+    (!f.from || b.checkOutDate > f.from) && (!f.to || b.checkInDate < f.to)
+  ).map(booking => {
     const path = '/bookings/' + booking.id;
     const card = element('article', undefined, 'card');
     const actions = element('div', undefined, 'actions');
@@ -197,7 +235,22 @@ function renderBookings() {
     }
     if (booking.status === 'CheckedIn') actions.append(transition('Выселить', 'check-out', 'Гость выселен.'));
     actions.append(action('Услуги', () => openServices(booking)));
-    card.append(actions);
+    const details = element('details');
+    const history = element('ol');
+    details.append(element('summary','Подробности и история'),
+      element('p','Бронь ' + booking.id),
+      element('p','Комментарий: ' + (booking.comment || '—')),
+      element('p','Создана: ' + stamp(booking.createdAt) + ' · Изменена: ' + stamp(booking.updatedAt)),
+      element('p','Фактический заезд: ' + stamp(booking.arrivedAt) + ' · Выезд: ' + stamp(booking.departedAt)),history);
+    details.ontoggle = async () => {
+      if (!details.open) return;
+      try {
+        const events = await api(path + '/history');
+        history.replaceChildren(...events.map(e => element('li',stamp(e.at) + ' · ' + statuses[e.status])));
+        if (!events.length) history.textContent = 'История до обновления недоступна';
+      } catch (error) { notice(error.message,true); }
+    };
+    card.append(details,actions);
     return card;
   });
   list.replaceChildren(...(cards.length ? cards : [element('p', 'Бронирований пока нет.', 'muted')]));
@@ -233,8 +286,8 @@ async function refresh() {
   updateOptions(bookingForm.elements.guestId, state.guests, guestName, 'Выберите гостя');
   updateOptions(bookingForm.elements.roomId, state.rooms, room => room.number + ' — ' + room.categoryName, 'Выберите номер');
   updateOptions(byId('service-form').elements.serviceId, state.services, service => service.name, 'Выберите услугу');
-  byId('guest-list').replaceChildren(...(state.guests.length
-    ? state.guests.map(guest => element('li', guestName(guest))) : [element('li', 'Гостей пока нет.')]));
+  updateOptions(filters.elements.room, state.inventory, item => item.number, 'Все номера');
+  renderGuests();
   byId('service-list').replaceChildren(...state.services.map(service => {
     const card = element('article', undefined, 'card');
     card.append(element('h2', service.name), element('p', money.format(service.price) + ' за единицу'));

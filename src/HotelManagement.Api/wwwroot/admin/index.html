@@ -61,6 +61,14 @@
         <button>Забронировать</button>
       </form>
       <h2>Журнал бронирований</h2>
+      <form class="fields panel" id="filters">
+        <label>Имя гостя<input name="query" type="search"></label>
+        <label>Номер<select name="room"></select></label>
+        <label>Статус<select name="status"><option value="">Все статусы</option></select></label>
+        <label>С<input type="date" name="from"></label>
+        <label>До (не включая)<input type="date" name="to"></label>
+        <button type="reset">Все брони</button>
+      </form>
       <div id="booking-list" class="stack"></div>
     </section>
     <section id="guests" hidden>
@@ -69,6 +77,7 @@
         <label>Имя гостя<input name="name" maxlength="120" required></label>
         <button>Зарегистрировать</button>
       </form>
+      <label>Поиск гостей<input type="search" id="guest-search"></label>
       <ul id="guest-list" class="plain-list"></ul>
     </section>
     <section id="services" hidden>
