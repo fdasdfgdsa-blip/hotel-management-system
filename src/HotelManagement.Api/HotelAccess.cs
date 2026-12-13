@@ -123,7 +123,7 @@ internal static class HotelAccess
             }
 
             var result = store.ChangeStatus(id, BookingStatuses.Created, BookingStatuses.Cancelled);
-            return result.Booking is { } booking ? Results.Ok(booking) : HotelEndpoints.Error(result.Error!);
+            return result.Booking is { } booking ? Results.Ok(booking with { Comment = null }) : HotelEndpoints.Error(result.Error!);
         });
         group.MapPost("/bookings/{id:guid}/services", (Guid id, AddServiceRequest request,
             HttpContext context, HotelStore store, BookingServiceCatalog services) =>
