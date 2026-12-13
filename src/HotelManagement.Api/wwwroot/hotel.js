@@ -1,3 +1,4 @@
+import { totals, serviceLine } from '/charges.js';
 const byId = id => document.getElementById(id);
 const sections = ['rooms', 'bookings', 'guests', 'services'];
 const money = new Intl.NumberFormat('ru-RU', { style: 'currency', currency: 'RUB', maximumFractionDigits: 2 });
@@ -7,11 +8,11 @@ const errors = {
   DUPLICATE_ROOM: 'Такой номер уже есть в каталоге или архиве.',
   ACTIVE_BOOKING: 'Для архива сначала завершите активные брони.',
   INVALID_REQUEST: 'Проверьте заполнение полей.',
-  INVALID_BOOKING_PERIOD: 'Дата выезда должна быть позже даты заезда.',
+  INVALID_BOOKING_PERIOD: 'Заезд с сегодняшнего дня, выезд позже заезда.',
   ROOM_NOT_FOUND: 'Номер не найден.',
   ROOM_NOT_AVAILABLE: 'Номер недоступен на эти даты.',
   INVALID_BOOKING_STATUS: 'Операция недоступна для текущего статуса бронирования.',
-  INVALID_SERVICE_DATE: 'Дата услуги должна приходиться на период проживания.',
+  INVALID_SERVICE_DATE: 'Выберите будущее время в пределах проживания.',
   INVALID_QUANTITY: 'Количество должно быть больше нуля.',
   SERVICE_ALREADY_ADDED: 'Эта услуга уже есть в бронировании.',
   SERVICE_NOT_FOUND: 'Услуга не найдена.'
@@ -223,7 +224,7 @@ function renderBookings() {
     const actions = element('div', undefined, 'actions');
     card.append(element('h3', (guests.get(booking.guestId) ?? 'Гость') + ' — номер ' + (rooms.get(booking.roomId) ?? '')),
       element('p', day.format(new Date(booking.checkInDate)) + ' — ' + day.format(new Date(booking.checkOutDate))),
-      element('p', (statuses[booking.status] ?? booking.status) + ' · ' + money.format(booking.totalPrice), 'muted'));
+      element('p', (statuses[booking.status] ?? booking.status) + ' · ' + totals(booking), 'muted'));
     const transition = (label, route, message) => action(label, async () => {
       await api(path + '/' + route, 'POST');
       await refresh();
@@ -258,8 +259,9 @@ function renderBookings() {
 
 async function renderOrderedServices(booking) {
   const ordered = await api('/bookings/' + booking.id + '/services');
-  const rows = ordered.map(service => element('li',
-    service.name + ' × ' + service.quantity + ' — ' + money.format(service.price * service.quantity)));
+  const rows = ordered.map(service => serviceLine(service, booking, '/bookings/' + booking.id + '/services',
+    api, async () => { await refresh(); await renderOrderedServices(booking); },
+    message => notice(message,true,byId('service-form').querySelector('.form-error'))));
   byId('ordered-services').replaceChildren(...(rows.length ? rows : [element('li', 'Услуги ещё не добавлены.')]));
 }
 
@@ -322,6 +324,7 @@ onSubmit(bookingForm, async data => {
 onSubmit(byId('service-form'), async data => {
   data.quantity = Number(data.quantity);
   await api('/bookings/' + state.activeBooking.id + '/services', 'POST', data);
+  await refresh();
   await renderOrderedServices(state.activeBooking);
 }, byId('service-form').querySelector('.form-error'));
 byId('close-service').addEventListener('click', () => serviceDialog.close());

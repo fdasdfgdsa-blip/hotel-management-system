@@ -1,6 +1,7 @@
+import { totals, serviceLine } from '/charges.js';
 const get = id => document.getElementById(id);
 const errors = { ROOM_NOT_AVAILABLE: 'Номер уже занят.', INVALID_BOOKING_PERIOD: 'Проверьте даты.',
-  INVALID_SERVICE_DATE: 'Дата услуги должна входить в период проживания.', SERVICE_ALREADY_ADDED: 'Эта услуга уже добавлена.',
+  INVALID_SERVICE_DATE: 'Выберите будущее время в пределах проживания.', SERVICE_ALREADY_ADDED: 'Эта услуга уже добавлена.',
   INVALID_BOOKING_STATUS: 'Операция недоступна для текущего статуса.' };
 const statuses = {Created:'Забронирован', CheckedIn:'Гость заселён', CheckedOut:'Проживание завершено', Cancelled:'Отменён'};
 let guest, rooms, services;
@@ -59,17 +60,22 @@ async function refresh() {
   for(const booking of bookings) {
     const path='/guest-api/bookings/'+booking.id;
     const card=node('article'); card.className='card';
-    card.append(node('h3','Номер '+rooms.find(r=>r.id===booking.roomId).number),
-      node('p',booking.checkInDate+' — '+booking.checkOutDate+' · '+booking.totalPrice+' ₽'),
+    card.append(node('h3','Номер '+(rooms.find(r=>r.id===booking.roomId)?.number ?? booking.roomNumber ?? 'в архиве')),
+      node('p',booking.checkInDate+' — '+booking.checkOutDate+' · '+totals(booking)),
       node('p',statuses[booking.status]));
-    for(const ordered of await api(path+'/services')) card.append(node('p',ordered.name+' × '+ordered.quantity));
+    for(const ordered of await api(path+'/services')) card.append(serviceLine(ordered, booking, path+'/services',api,refresh, message => get('message').textContent=message));
     if(['Created','CheckedIn'].includes(booking.status)) {
       const row=node('div'); row.className='fields';
       const select=node('select'); select.setAttribute('aria-label','Услуга');
       services.forEach(s=>select.add(new Option(s.name+' · '+s.price+' ₽',s.id)));
-      const date=node('input'); date.type='date'; date.value=booking.checkInDate; date.setAttribute('aria-label','Дата услуги');
-      row.append(select,date,button('Заказать услугу',async()=>{
-        await api(path+'/services','POST',{serviceId:select.value,serviceDate:date.value+'T09:00:00',quantity:1}); await refresh();
+      const date=node('input'); date.type='datetime-local'; date.value=booking.checkInDate+'T09:00'; date.setAttribute('aria-label','Дата услуги');
+      const quantity = node('input');
+      quantity.type = 'number';
+      quantity.min = '1';
+      quantity.value = '1';
+      quantity.setAttribute('aria-label','Количество');
+      row.append(select,date,quantity,button('Заказать услугу',async()=>{
+        await api(path+'/services','POST',{serviceId:select.value,serviceDate:date.value,quantity:Number(quantity.value)}); await refresh();
       }));
       card.append(row);
     }
