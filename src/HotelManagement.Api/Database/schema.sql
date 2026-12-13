@@ -28,3 +28,15 @@ CREATE TABLE IF NOT EXISTS booking_services (
     service_id UUID NOT NULL REFERENCES services(id), quantity INTEGER NOT NULL CHECK (quantity > 0),
     service_date TIMESTAMP NOT NULL, price NUMERIC NOT NULL, UNIQUE(booking_id, service_id)
 );
+
+-- Ограничения проверяют новые записи, старые карточки сохраняются.
+DO $$
+BEGIN
+ IF NOT EXISTS (SELECT FROM pg_constraint WHERE conrelid='rooms'::regclass AND conname='room_values') THEN
+  ALTER TABLE rooms ADD CONSTRAINT room_values CHECK(price > 0 AND capacity > 0) NOT VALID;
+  ALTER TABLE bookings ADD CONSTRAINT booking_values CHECK(total > 0 AND length(comment)<=500) NOT VALID;
+  ALTER TABLE guests ADD CONSTRAINT guest_name CHECK(name IS NOT NULL AND length(trim(name)) BETWEEN 1 AND 120) NOT VALID;
+  ALTER TABLE services ADD CONSTRAINT service_price CHECK(price > 0) NOT VALID;
+  ALTER TABLE booking_services ADD CONSTRAINT ordered_price CHECK(price > 0) NOT VALID;
+ END IF;
+END $$;
