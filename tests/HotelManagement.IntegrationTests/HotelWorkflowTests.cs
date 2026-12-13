@@ -28,7 +28,7 @@ public sealed class HotelWorkflowTests
         Assert.Equal(5000m, booking.TotalPrice);
 
         string path = $"/api/bookings/{booking.Id}";
-        var service = new AddServiceRequest(BreakfastId, 2, DateTime.Today.AddDays(1).AddHours(8));
+        var service = new AddServiceRequest(BreakfastId, 2, DateTime.SpecifyKind(DateTime.Today.AddDays(1).AddHours(8), DateTimeKind.Unspecified));
         Assert.Equal(HttpStatusCode.Created, (await client.PostAsJsonAsync($"{path}/services", service)).StatusCode);
         Assert.Equal(HttpStatusCode.Conflict, (await client.PostAsJsonAsync($"{path}/services", service)).StatusCode);
 

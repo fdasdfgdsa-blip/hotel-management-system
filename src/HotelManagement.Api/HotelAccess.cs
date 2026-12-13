@@ -89,7 +89,7 @@ internal static class HotelAccess
         group.MapDelete("/bookings/{id:guid}/services/{item:guid}", (Guid id, Guid item, HttpContext context, HotelStore store) =>
             OwnsBooking(id, context, protector, store) ? store.ModifyService(id, item, null) : Results.NotFound());
         group.MapGet("/bookings", (HttpContext context, HotelStore store) =>
-            GuestId(context, protector) is { } id ? Results.Ok(store.ListBookings(id).Select(b => b with { Comment = null })) : Results.Unauthorized());
+            GuestId(context, protector) is { } id ? Results.Ok(store.ListBookings(id).Select(b => b with { Comment = null, RoomNumber = store.RoomNumber(b.RoomId) })) : Results.Unauthorized());
         group.MapPost("/bookings", async (GuestBookingRequest request, HttpContext context, BookingService bookings,
             HotelStore store, CancellationToken token) =>
         {
@@ -104,6 +104,7 @@ internal static class HotelAccess
             }
 
             using var transaction = store.Begin();
+        store.LockRate(request.RoomId);
             var result = await bookings.CreateAsync(new CreateBookingRequest(id, request.RoomId,
                 request.CheckInDate, request.CheckOutDate, null), token);
             if (!result.Success)
