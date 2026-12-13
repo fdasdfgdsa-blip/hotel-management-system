@@ -302,7 +302,7 @@ async function refresh() {
   [state.rooms, state.guests, state.services, state.bookings] =
     await Promise.all(['/rooms', '/guests', '/services', '/bookings'].map(path => api(path)));
   updateOptions(bookingForm.elements.guestId, state.guests, guestName, 'Выберите гостя');
-  updateOptions(bookingForm.elements.roomId, state.rooms, room => room.number + ' — ' + room.categoryName, 'Выберите номер');
+  updateOptions(bookingForm.elements.roomId, state.rooms, room => room.number + ' — ' + room.categoryName + ' · ' + room.pricePerNight + ' ₽/ночь', 'Выберите номер');
   updateOptions(byId('service-form').elements.serviceId, state.services, service => service.name, 'Выберите услугу');
   updateOptions(filters.elements.room, state.inventory, item => item.number, 'Все номера');
   renderGuests();
@@ -332,7 +332,14 @@ onSubmit(byId('guest-form'), async data => {
   notice('Гость зарегистрирован.');
 });
 onSubmit(bookingForm, async data => {
-  await api('/bookings', 'POST', data);
+  data.roomRevision = state.rooms.find(room => room.id === data.roomId)?.revision;
+  try {
+    await api('/bookings', 'POST', data);
+  } catch (error) {
+    await refresh();
+    if (error.message === errors.STALE_ROOM) throw new Error('Номер изменился. Проверьте обновлённый тариф перед повторной бронью.');
+    throw error;
+  }
   bookingForm.elements.comment.value = '';
   await refresh();
   notice('Бронирование создано.');

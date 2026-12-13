@@ -106,7 +106,10 @@ app.MapPost("/api/bookings", async (
     }
 
     using var transaction = store.Begin();
-    store.LockRate(request.RoomId);
+    if (!store.LockRate(request.RoomId, request.RoomRevision))
+    {
+        return Results.Conflict(new { errorCode = "STALE_ROOM" });
+    }
     var result = await bookings.CreateAsync(request, cancellationToken);
     if (result.Success)
     {

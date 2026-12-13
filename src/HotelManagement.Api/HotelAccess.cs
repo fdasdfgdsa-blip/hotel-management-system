@@ -104,7 +104,10 @@ internal static class HotelAccess
             }
 
             using var transaction = store.Begin();
-            store.LockRate(request.RoomId);
+            if (!store.LockRate(request.RoomId, request.RoomRevision))
+            {
+                return Results.Conflict(new { errorCode = "STALE_ROOM" });
+            }
             var result = await bookings.CreateAsync(new CreateBookingRequest(id, request.RoomId,
                 request.CheckInDate, request.CheckOutDate, null), token);
             if (!result.Success)
@@ -161,4 +164,4 @@ internal static class HotelAccess
     }
 }
 
-internal sealed record GuestBookingRequest(Guid RoomId, DateOnly CheckInDate, DateOnly CheckOutDate);
+internal sealed record GuestBookingRequest(Guid RoomId, DateOnly CheckInDate, DateOnly CheckOutDate, int? RoomRevision = null);

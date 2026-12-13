@@ -5,4 +5,5 @@ public record CreateBookingRequest(
     Guid RoomId,
     DateOnly CheckInDate,
     DateOnly CheckOutDate,
-    string? Comment);
+    string? Comment,
+    int? RoomRevision = null);

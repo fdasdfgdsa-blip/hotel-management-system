@@ -1,6 +1,8 @@
 import { totals, serviceLine } from '/charges.js';
 const get = id => document.getElementById(id);
-const errors = { ROOM_NOT_AVAILABLE: 'Номер уже занят.', INVALID_BOOKING_PERIOD: 'Проверьте даты.',
+const errors = {
+  STALE_ROOM: 'Номер изменился. Проверьте обновлённый тариф перед повторной бронью.',
+  ROOM_NOT_FOUND: 'Номер больше недоступен.', ROOM_NOT_AVAILABLE: 'Номер уже занят.', INVALID_BOOKING_PERIOD: 'Проверьте даты.',
   INVALID_SERVICE_DATE: 'Выберите будущее время в пределах проживания.', SERVICE_ALREADY_ADDED: 'Эта услуга уже добавлена.',
   INVALID_BOOKING_STATUS: 'Операция недоступна для текущего статуса.' };
 const statuses = {Created:'Забронирован', CheckedIn:'Гость заселён', CheckedOut:'Проживание завершено', Cancelled:'Отменён'};
@@ -9,7 +11,9 @@ async function api(url, method='GET', data) {
   const response = await fetch(url, {method, headers:data ? {'Content-Type':'application/json'} : {}, body:JSON.stringify(data)});
   if (!response.ok) {
     const body = await response.json().catch(() => ({}));
-    throw new Error(errors[body.errorCode] || 'Не удалось выполнить операцию. Проверьте данные.');
+    const error = new Error(errors[body.errorCode] || 'Не удалось выполнить операцию. Проверьте данные.');
+    error.code = body.errorCode;
+    throw error;
   }
   return response.json();
 }
@@ -44,7 +48,12 @@ async function search() {
     card.append(node('h3','Номер '+room.number),node('p',room.categoryName+' · '+room.pricePerNight+' ₽ за ночь'));
     card.append(button('Забронировать',async () => {
       if(!guest) throw new Error('Сначала введите имя и откройте кабинет.');
-      await api('/guest-api/bookings','POST',{roomId:room.id,checkInDate,checkOutDate});
+      try {
+        await api('/guest-api/bookings','POST',{roomId:room.id,roomRevision:room.revision,checkInDate,checkOutDate});
+      } catch (error) {
+        if (['ROOM_NOT_AVAILABLE','ROOM_NOT_FOUND','STALE_ROOM'].includes(error.code)) await search();
+        throw error;
+      }
       await refresh(); await search(); get('message').textContent='Бронирование создано.';
     }));
     list.append(card);

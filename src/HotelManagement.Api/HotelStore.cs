@@ -59,7 +59,11 @@ internal sealed partial class HotelStore : IBookingStore, IRoomStore, IGuestStor
         Query("SELECT id, number, category, floor, price, capacity, revision FROM rooms WHERE id = @id AND NOT archived",
             ReadRoom, ("@id", id)).SingleOrDefault();
 
-    public void LockRate(Guid roomId) => LockRoom(roomId);
+    public bool LockRate(Guid roomId, int? revision)
+    {
+        LockRoom(roomId);
+        return revision is null || ((IRoomStore)this).Find(roomId)?.Revision == revision;
+    }
 
     public bool IsFree(Guid roomId, DateOnly date) =>
         Query("""
