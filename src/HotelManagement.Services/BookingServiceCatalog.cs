@@ -10,7 +10,7 @@ public sealed class BookingServiceCatalog(IBookingServiceStore store)
 
     public (BookedServiceDto? Service, string? Error) Add(Guid id, AddServiceRequest request)
     {
-        if (request.Quantity <= 0)
+        if (request.Quantity is <= 0 or > AddServiceRequest.MaxQuantity)
         {
             return (null, ServiceErrorCodes.InvalidQuantity);
         }

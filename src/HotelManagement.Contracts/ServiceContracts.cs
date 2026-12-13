@@ -2,7 +2,10 @@ namespace HotelManagement.Contracts;
 
 public sealed record CatalogServiceDto(Guid Id, string Name, decimal Price);
 
-public sealed record AddServiceRequest(Guid ServiceId, int Quantity, DateTime ServiceDate);
+public sealed record AddServiceRequest(Guid ServiceId, int Quantity, DateTime ServiceDate)
+{
+    public const int MaxQuantity = 100;
+}
 
 public sealed record BookedServiceDto(Guid Id, Guid BookingId, Guid ServiceId, string Name, decimal Price,
     int Quantity, DateTime ServiceDate, string Status);

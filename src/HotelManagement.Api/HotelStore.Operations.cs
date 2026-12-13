@@ -154,7 +154,7 @@ internal sealed partial class HotelStore
 
     public IResult ModifyService(Guid id, Guid item, int? quantity)
     {
-        if (quantity is <= 0)
+        if (quantity is <= 0 or > AddServiceRequest.MaxQuantity)
         {
             return HotelEndpoints.Error(ServiceErrorCodes.InvalidQuantity);
         }

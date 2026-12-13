@@ -17,7 +17,7 @@ const errors = {
   ROOM_NOT_AVAILABLE: 'Номер недоступен на эти даты.',
   INVALID_BOOKING_STATUS: 'Операция недоступна для текущего статуса бронирования.',
   INVALID_SERVICE_DATE: 'Выберите будущее время в пределах проживания.',
-  INVALID_QUANTITY: 'Количество должно быть больше нуля.',
+  INVALID_QUANTITY: 'Введите целое количество от 1 до 100.',
   SERVICE_ALREADY_ADDED: 'Эта услуга уже есть в бронировании.',
   SERVICE_NOT_FOUND: 'Услуга не найдена.'
 };

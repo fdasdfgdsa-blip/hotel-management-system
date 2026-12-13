@@ -70,3 +70,10 @@ ALTER TABLE rooms ADD COLUMN IF NOT EXISTS revision integer NOT NULL DEFAULT 1;
 ALTER TABLE bookings ADD COLUMN IF NOT EXISTS room_number text;
 UPDATE bookings b SET room_number=r.number FROM rooms r
 WHERE b.room_id=r.id AND b.room_number IS NULL;
+
+DO $$
+BEGIN
+ IF NOT EXISTS (SELECT FROM pg_constraint WHERE conrelid='booking_services'::regclass AND conname='quantity_limit') THEN
+  ALTER TABLE booking_services ADD CONSTRAINT quantity_limit CHECK (quantity <= 100) NOT VALID;
+ END IF;
+END $$;

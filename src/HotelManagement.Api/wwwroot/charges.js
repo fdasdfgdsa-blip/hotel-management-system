@@ -21,6 +21,8 @@ export function serviceLine(service, booking, path, send, reload, report) {
       if (method === 'PUT') {
         const quantity = prompt('Количество', service.quantity);
         if (quantity === null) return;
+        if (!Number.isInteger(Number(quantity)) || Number(quantity) < 1 || Number(quantity) > 100)
+          return report('Введите целое количество от 1 до 100.');
         body = { quantity: Number(quantity) };
       } else if (!confirm('Отменить услугу?')) return;
       button.disabled = true;

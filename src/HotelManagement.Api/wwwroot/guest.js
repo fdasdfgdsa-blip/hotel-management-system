@@ -1,6 +1,7 @@
 import { totals, serviceLine } from '/charges.js';
 const get = id => document.getElementById(id);
 const errors = {
+  INVALID_QUANTITY: 'Введите целое количество от 1 до 100.',
   STALE_ROOM: 'Номер изменился. Проверьте обновлённый тариф перед повторной бронью.',
   ROOM_NOT_FOUND: 'Номер больше недоступен.', ROOM_NOT_AVAILABLE: 'Номер уже занят.', INVALID_BOOKING_PERIOD: 'Проверьте даты.',
   INVALID_SERVICE_DATE: 'Выберите будущее время в пределах проживания.', SERVICE_ALREADY_ADDED: 'Эта услуга уже добавлена.',
@@ -94,9 +95,12 @@ async function refresh() {
       const quantity = node('input');
       quantity.type = 'number';
       quantity.min = '1';
+      quantity.max = '100';
+      quantity.required = true;
       quantity.value = '1';
       quantity.setAttribute('aria-label','Количество');
       row.append(select,date,quantity,button('Заказать услугу',async()=>{
+        if (!quantity.checkValidity()) throw new Error(errors.INVALID_QUANTITY);
         await api(path+'/services','POST',{serviceId:select.value,serviceDate:date.value,quantity:Number(quantity.value)}); await refresh();
       }));
       card.append(row);
