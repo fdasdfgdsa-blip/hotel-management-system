@@ -53,3 +53,7 @@ dialog label { margin-bottom: .65rem; }
   nav { justify-content: center; }
   nav a { padding-inline: .35rem; }
 }
+
+body { overflow-wrap: anywhere; }
+.fields > *, label, select, input, .card, .plain-list li { min-width: 0; max-width: 100%; }
+.plain-list { grid-template-columns: minmax(0, 1fr); }
