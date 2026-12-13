@@ -505,3 +505,5 @@ secrets.json
 .vscode/
 
 .hotel-keys/
+
+!.env.example
