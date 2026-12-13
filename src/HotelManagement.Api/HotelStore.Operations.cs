@@ -66,7 +66,7 @@ internal sealed partial class HotelStore
         Execute("""
             UPDATE bookings SET status=@status, updated_at=clock_timestamp(),
               arrived_at=CASE WHEN @status='CheckedIn' THEN now() ELSE arrived_at END,
-              departed_at=CASE WHEN @status='CheckedOut' THEN now() ELSE departed_at END
+              departed_at=CASE WHEN @status='CheckedOut' THEN clock_timestamp() ELSE departed_at END
             WHERE id=@id
             """, ("@status", next), ("@id", id));
         Execute("INSERT INTO booking_history(booking_id,status) VALUES (@id,@status)", ("@id", id), ("@status", next));

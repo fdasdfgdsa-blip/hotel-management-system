@@ -121,6 +121,25 @@ public sealed class ReviewTests : IDisposable
     }
 
     [Fact]
+    public async Task EarlyCheckoutKeepsOnlyElapsedServices()
+    {
+        var path = await BookWithBreakfast();
+        (await client.PostAsync($"{path}/check-in", null)).EnsureSuccessStatusCode();
+        factory.Execute("""
+            INSERT INTO booking_services
+            SELECT gen_random_uuid(), booking_id, '33333333-3333-3333-3333-333333333302', 1,
+                (now() AT TIME ZONE 'Europe/Moscow') - interval '1 minute', 1500
+            FROM booking_services;
+            """);
+        (await client.PostAsync($"{path}/check-out", null)).EnsureSuccessStatusCode();
+        var booking = await client.GetFromJsonAsync<BookingDto>(path);
+        Assert.Equal(1500m, booking!.ServicesTotal);
+        Assert.Equal(6500m, booking.GrandTotal);
+        var items = await client.GetFromJsonAsync<BookedServiceDto[]>($"{path}/services");
+        Assert.Equal(1500m, Assert.Single(items!).Price);
+    }
+
+    [Fact]
     public async Task ServicePricesAreFrozenAndOrdersCanChange()
     {
         var path = (await Book(1)).Headers.Location;

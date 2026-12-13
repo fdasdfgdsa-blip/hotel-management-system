@@ -62,4 +62,5 @@ CREATE TABLE IF NOT EXISTS categories(name text PRIMARY KEY);
 CREATE OR REPLACE VIEW billable_services AS
 SELECT bs.* FROM booking_services bs
 JOIN bookings b ON b.id = bs.booking_id
-WHERE b.status <> 'Cancelled';
+WHERE b.status <> 'Cancelled'
+  AND (b.departed_at IS NULL OR bs.service_date <= (b.departed_at AT TIME ZONE 'Europe/Moscow'));
