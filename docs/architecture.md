@@ -1,24 +1,41 @@
-# Архитектурная схема
+# Архитектура системы
 
-Проект состоит из браузерного клиента, HTTP API и четырёх серверных модулей. Контракты и модели обмена вынесены в `HotelManagement.Contracts`. Реализация хранилища PostgreSQL находится в API, где регистрируются зависимости и задаётся граница транзакции бронирования.
+HotelManagement v1.1.2 — модульное веб-приложение. Один процесс ASP.NET Core раздаёт страницы обоих кабинетов и обрабатывает запросы. Проекты предметных модулей собираются как библиотеки. В Docker запускаются два контейнера — приложение и PostgreSQL.
 
 ```mermaid
 flowchart TD
-    Client["Браузер · HTML / CSS / JavaScript"] -->|HTTP / JSON| API["ApiHost"]
-    API --> Booking["BookingModule"]
-    API --> Rooms["RoomModule"]
-    API --> Guests["GuestModule"]
-    API --> Services["ServiceModule"]
-    Booking -->|IRoomCatalogService и IRoomReservationService| Rooms
-    Booking -->|IBookingStore| Store["HotelStore"]
-    Rooms -->|IRoomStore| Store
-    Guests -->|IGuestStore| Store
-    Services -->|IBookingServiceStore| Store
-    Store --> PostgreSQL[("PostgreSQL")]
+    G["Гость • /"] -->|HTTP и JSON| A["HotelManagement.Api"]
+    D["Администратор • /admin/"] -->|HTTP Basic и JSON| A
+    A --> B["Booking"]
+    A --> R["Rooms"]
+    A --> U["Guests"]
+    A --> S["Services"]
+    B -->|IRoomCatalogService и IRoomReservationService| R
+    B --> H["HotelStore"]
+    R --> H
+    U --> H
+    S --> H
+    A -->|Каталог и жизненный цикл брони| H
+    H -->|Npgsql| P[("PostgreSQL 18")]
 ```
 
-Схема связей таблиц и описание транзакций доступны в [документации базы данных](database.md).
+Стрелки показывают вызовы во время работы. Зависимости проектов при сборке приведены в [описании модулей](modules.md). Актуальна схема выше. [Изображение первого этапа](../img/architecture.png) сохраняет первоначальный вариант с SQLite и EF Core. В рабочем приложении запросы к PostgreSQL выполняет Npgsql.
 
-## Состояние схемы в v1.1.0
+## Путь запроса
 
-Текущая схема приведена выше. Изображение img/architecture.png относится к проектированию первого этапа и показывает ранний вариант SQLite / EF Core. В рабочем приложении HotelStore выполняет параметризованные команды Npgsql в PostgreSQL. В одном запросе интерфейсы хранилищ разрешаются в один scoped-экземпляр. Management.cs обслуживает каталог и редактирование гостей, HotelAccess.cs проверяет права, HotelEndpoints.cs и Program.cs регистрируют остальные маршруты. Браузер загружает общий модуль charges.js для обоих кабинетов.
+1. При запуске [Program.cs](../src/HotelManagement.Api/Program.cs) проверяет строку подключения и пароль, настраивает защиту cookie и регистрирует сервисы. Отдельная область запуска вызывает `HotelStore.Initialize` для подготовки базы.
+2. Браузер загружает страницу и JavaScript из [wwwroot](../src/HotelManagement.Api/wwwroot). Скрипты используют Fetch для запросов к тому же серверу.
+3. [HotelAccess.cs](../src/HotelManagement.Api/HotelAccess.cs) проверяет доступ. Каталог читается без входа. Гость определяется по защищённому cookie, администратор — по HTTP Basic. Для изменяющих запросов с заголовком Origin проверяется соответствие адресу сервера.
+4. Обработчик маршрута читает JSON, проверяет входные данные и вызывает сервис или метод хранилища. Например, для новой брони сервер блокирует номер, сверяет версию карточки, рассчитывает стоимость и сохраняет резерв.
+5. Сервер возвращает HTTP-статус и, когда это предусмотрено [контрактом](contracts.md), JSON. После изменений клиент перечитывает данные. Страницы в других окнах автоматически не синхронизируются.
+
+## Граница транзакции
+
+Внутри одного HTTP-запроса контейнер зависимостей выдаёт один экземпляр `HotelStore` для интерфейсов четырёх модулей. Он использует одно соединение с PostgreSQL. Поэтому добавление резерва, брони и начального события можно подтвердить вместе. Другой запрос получает собственное соединение. Согласованность между запросами обеспечивают транзакции и блокировки строк.
+
+## Архитектурные решения
+
+- [ADR-001. Разделение на модули](decisions/ADR-001-modular-architecture.md)
+- [ADR-002. Контракты между модулями](decisions/ADR-002-module-contracts.md)
+- [Схема базы и хранение истории](database.md)
+- [Резервирование](protocol-room-reservation.md) и [услуги](protocol-service-booking.md)
