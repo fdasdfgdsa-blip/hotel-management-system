@@ -58,7 +58,7 @@ public sealed class HotelApiFactory : WebApplicationFactory<Program>
         }
     }
 
-    private void Execute(string sql)
+    internal void Execute(string sql)
     {
         using var connection = new NpgsqlConnection(_connectionString);
         connection.Open();
