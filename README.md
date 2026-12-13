@@ -2,7 +2,7 @@
 
 Курсовой проект по МДК 02.02. Версия приложения **v1.1.2**. Гость подбирает номер и заказывает услуги. Администратор ведёт каталог, оформляет заезд и выезд, проверяет историю и стоимость проживания. Оба кабинета работают в браузере с одним сервером ASP.NET Core и общей базой PostgreSQL.
 
-[Скачать исходный код v1.1.2](https://github.com/fdasdfgdsa-blip/hotel-management-system/archive/refs/tags/v1.1.2.zip) · [Документация в main](https://github.com/fdasdfgdsa-blip/hotel-management-system/tree/main/docs) · [Результаты проверки](docs/completion.md)
+[Скачать проект с актуальной документацией](https://github.com/fdasdfgdsa-blip/hotel-management-system/archive/refs/heads/main.zip) · [Исходный код на дату выпуска v1.1.2](https://github.com/fdasdfgdsa-blip/hotel-management-system/archive/refs/tags/v1.1.2.zip) · [Документация в main](https://github.com/fdasdfgdsa-blip/hotel-management-system/tree/main/docs) · [Результаты проверки](docs/completion.md)
 
 ## Первый запуск через Docker Desktop
 
