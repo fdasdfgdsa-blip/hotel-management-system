@@ -2,20 +2,20 @@
 
 Локальное веб-приложение на C# и ASP.NET Core (.NET 9). Система ведёт каталог номеров, карточки гостей, бронирования и дополнительные услуги. При запуске создаются таблицы PostgreSQL и добавляются три номера и две услуги.
 
-[Скачать ZIP v1.1.1](https://github.com/fdasdfgdsa-blip/hotel-management-system/archive/refs/tags/v1.1.1.zip) · [Результаты проверки](docs/completion.md) · [Диагностика запуска](docs/deployment.md)
+[Скачать ZIP v1.1.2](https://github.com/fdasdfgdsa-blip/hotel-management-system/archive/refs/tags/v1.1.2.zip) · [Результаты проверки](docs/completion.md) · [Диагностика запуска](docs/deployment.md)
 
 ## Скачать и запустить
 
-На странице тега `v1.1.1` скачайте **Source code (zip)** и распакуйте архив целиком. Извлеките файлы до открытия решения. Команды ниже выполняются в папке с `HotelManagement.sln`.
+На странице тега `v1.1.2` скачайте **Source code (zip)** и распакуйте архив целиком. Извлеките файлы до открытия решения. Команды ниже выполняются в папке с `HotelManagement.sln`.
 
 ### Docker Desktop
 
-Запустите Docker Desktop в режиме Linux-контейнеров. Скопируйте пример настроек и задайте свои пароли в файле `.env`.
+Для обновления используйте [инструкцию перехода](docs/deployment.md) и сохраните прежний .env. При первом запуске откройте Docker Desktop в режиме Linux-контейнеров. Скопируйте пример настроек и задайте свои пароли в файле `.env`.
 
 ```powershell
 Copy-Item .env.example .env
 notepad .env
-docker compose up --build -d
+docker compose up --build -d --wait
 ```
 
 Откройте [кабинет гостя](http://localhost:5282/) или [кабинет администратора](http://localhost:5282/admin/). Логин администратора — `admin`, пароль задаётся в `HOTEL_ADMIN_PASSWORD`. PostgreSQL запускается в составе проекта. Для остановки выполните `docker compose down`.
