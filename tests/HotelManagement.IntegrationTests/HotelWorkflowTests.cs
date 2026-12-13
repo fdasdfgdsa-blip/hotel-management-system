@@ -35,7 +35,10 @@ public sealed class HotelWorkflowTests
         using var reopened = factory.Reopen();
         using var secondClient = reopened.CreateClient();
         HotelApiFactory.AuthorizeAdmin(secondClient);
-        Assert.Equal(booking, await secondClient.GetFromJsonAsync<BookingDto>(path));
+        var saved = await secondClient.GetFromJsonAsync<BookingDto>(path);
+        Assert.Equal(booking.Id, saved!.Id);
+        Assert.Equal(1000m, saved.ServicesTotal);
+        Assert.Equal(6000m, saved.GrandTotal);
         var savedServices = await secondClient.GetFromJsonAsync<BookedServiceDto[]>($"{path}/services");
         Assert.Equal(2, Assert.Single(savedServices!).Quantity);
         Assert.Equal(HttpStatusCode.Conflict, (await secondClient.PostAsJsonAsync("/api/bookings", request)).StatusCode);

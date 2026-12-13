@@ -25,8 +25,9 @@ public class HotelBooking
     public DateTime? ArrivedAt { get; init; }
     public DateTime? DepartedAt { get; init; }
 
+    public decimal ServicesTotal { get; init; }
     public BookingDto ToDto()
     {
-        return new BookingDto(Id, GuestId, RoomId, CheckInDate, CheckOutDate, TotalPrice, Status, Comment, CreatedAt, UpdatedAt, ArrivedAt, DepartedAt);
+        return new BookingDto(Id, GuestId, RoomId, CheckInDate, CheckOutDate, TotalPrice, Status, Comment, CreatedAt, UpdatedAt, ArrivedAt, DepartedAt, ServicesTotal);
     }
 }
