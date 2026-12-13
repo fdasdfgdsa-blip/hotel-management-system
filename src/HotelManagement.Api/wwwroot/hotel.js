@@ -147,12 +147,19 @@ async function renderRooms() {
   const period = state.period;
   const rooms = state.rooms;
   const availability = period
-    ? await Promise.all(state.rooms.map(async room =>
-        (await api('/rooms/' + room.id + '/availability?' + new URLSearchParams(period))).available))
+    ? await Promise.all(rooms.map(async room => {
+        try {
+          return (await api('/rooms/' + room.id + '/availability?' + new URLSearchParams(period))).available;
+        } catch (error) {
+          if (error.message === errors.ROOM_NOT_FOUND) return null;
+          throw error;
+        }
+      }))
     : state.rooms.map(room => room.isAvailable);
   if (period !== state.period || rooms !== state.rooms) return;
   const cards = state.rooms.map((room, index) => {
     const available = availability[index];
+    if (available === null) return null;
     const card = element('article', undefined, 'card');
     const actions = element('div', undefined, 'actions');
     const reserve = action('Выбрать', () => {
@@ -184,7 +191,7 @@ async function renderRooms() {
       actions);
     return card;
   });
-  byId('room-list').replaceChildren(...cards);
+  byId('room-list').replaceChildren(...cards.filter(Boolean));
 }
 
 const filters = byId('filters');
@@ -316,6 +323,7 @@ async function refresh() {
     return card;
   }));
   renderBookings();
+  if (state.period && state.period.checkInDate < inputDate(0)) state.period = null;
   await renderRooms();
 }
 
@@ -333,7 +341,7 @@ onSubmit(byId('availability-form'), async data => {
     throw new Error(errors.INVALID_BOOKING_PERIOD);
   state.period = data;
   try {
-    await renderRooms();
+    await refresh();
   } catch (error) {
     if (state.period === data) state.period = null;
     throw error;
