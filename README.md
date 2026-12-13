@@ -1,72 +1,53 @@
 # Информационная система управления гостиницей
 
-Локальное веб-приложение на C# и ASP.NET Core (.NET 9). Система ведёт каталог номеров, карточки гостей, бронирования и дополнительные услуги. При запуске создаются таблицы PostgreSQL и добавляются три номера и две услуги.
+Курсовой проект по МДК 02.02. Версия приложения **v1.1.2**. Гость подбирает номер и заказывает услуги. Администратор ведёт каталог, оформляет заезд и выезд, проверяет историю и стоимость проживания. Оба кабинета работают в браузере с одним сервером ASP.NET Core и общей базой PostgreSQL.
 
-[Скачать ZIP v1.1.2](https://github.com/fdasdfgdsa-blip/hotel-management-system/archive/refs/tags/v1.1.2.zip) · [Результаты проверки](docs/completion.md) · [Диагностика запуска](docs/deployment.md)
+[Скачать исходный код v1.1.2](https://github.com/fdasdfgdsa-blip/hotel-management-system/archive/refs/tags/v1.1.2.zip) · [Документация в main](https://github.com/fdasdfgdsa-blip/hotel-management-system/tree/main/docs) · [Результаты проверки](docs/completion.md)
 
-## Скачать и запустить
+## Первый запуск через Docker Desktop
 
-На странице тега `v1.1.2` скачайте **Source code (zip)** и распакуйте архив целиком. Извлеките файлы до открытия решения. Команды ниже выполняются в папке с `HotelManagement.sln`.
-
-### Docker Desktop
-
-Для обновления используйте [инструкцию перехода](docs/deployment.md) и сохраните прежний .env. При первом запуске откройте Docker Desktop в режиме Linux-контейнеров. Скопируйте пример настроек и задайте свои пароли в файле `.env`.
+Включите режим Linux-контейнеров. Распакуйте ZIP целиком или клонируйте репозиторий. Откройте PowerShell в папке, где лежат `HotelManagement.sln` и `docker-compose.yml`. Для этого способа достаточно Docker Desktop с Compose v2.
 
 ```powershell
-Copy-Item .env.example .env
+if (-not (Test-Path .env)) { Copy-Item .env.example .env }
 notepad .env
-docker compose up --build -d --wait
 ```
 
-Откройте [кабинет гостя](http://localhost:5282/) или [кабинет администратора](http://localhost:5282/admin/). Логин администратора — `admin`, пароль задаётся в `HOTEL_ADMIN_PASSWORD`. PostgreSQL запускается в составе проекта. Для остановки выполните `docker compose down`.
-
-### Visual Studio 2022
-
-Установите поддержку ASP.NET и .NET 9, запустите PostgreSQL и создайте базу `hotel_management`. В папке `src/HotelManagement.Api` создайте файл `appsettings.Local.json` со своими параметрами:
-
-```json
-{
-  "ConnectionStrings": {
-    "Hotel": "Host=localhost;Port=5432;Database=hotel_management;Username=postgres;Password=YOUR_DB_PASSWORD"
-  },
-  "Hotel": { "AdminPassword": "YOUR_ADMIN_PASSWORD" }
-}
-```
-
-Откройте решение, выберите запускаемый проект **HotelManagement.Api**, профиль **Hotel Local** и нажмите **F5**. Откроется http://127.0.0.1:5283/. Локальные настройки исключены из Git.
-
-## Сборка и запуск из PowerShell
-
-Из корня проекта с установленным .NET SDK 9 и работающим PostgreSQL выполните команды.
-Сначала создайте пустую базу `hotel_management` через pgAdmin или командой
-`createdb -U postgres hotel_management`. Для интеграционных тестов создайте
-отдельную базу `hotel_management_test`. Используйте роль с правом создавать
-таблицы и схемы в этих базах.
-
-Пример для PowerShell. Подставьте имя роли, пароль и порт вашей установки.
+При первом запуске замените обе строки-заглушки разными паролями, сохраните файл и закройте редактор. Для существующей установки сохраните прежние значения. [Порядок обновления и резервная копия](docs/deployment.md).
 
 ```powershell
-$env:Hotel__AdminPassword = 'YOUR_ADMIN_PASSWORD'
-$env:ConnectionStrings__Hotel = 'Host=localhost;Port=5432;Database=hotel_management;Username=postgres;Password=YOUR_PASSWORD'
-$env:HOTEL_TEST_CONNECTION_STRING = 'Host=localhost;Port=5432;Database=hotel_management_test;Username=postgres;Password=YOUR_PASSWORD'
-dotnet restore
-dotnet build --no-restore
-dotnet test --no-build
-dotnet run --project src/HotelManagement.Api --no-launch-profile -- --urls http://localhost:5282
+docker compose up --build -d --wait
+docker compose ps
 ```
 
-Проект можно открыть из файла `HotelManagement.sln` в Visual Studio, Rider или VS Code с C# Dev Kit. Приложение создаёт таблицы в указанной базе при первом запуске. Пароль хранится в настройках окружения.
+Когда у `db` и `hotel` появится состояние `healthy`, откройте нужную страницу.
 
-Откройте в браузере http://localhost:5282. В интерфейсе доступны номера,
-бронирования, гости и услуги. Для альтернативного запуска см. [Docker](docs/deployment.md).
+| Кабинет | Адрес | Вход |
+|---|---|---|
+| Гость | [Главная страница](http://127.0.0.1:5282/) | Введите имя и нажмите «Открыть кабинет» |
+| Администратор | [Управление гостиницей](http://127.0.0.1:5282/admin/) | Логин `admin`, пароль из `HOTEL_ADMIN_PASSWORD` |
 
-## Вход в систему
+Для остановки используйте `docker compose stop`, для продолжения — `docker compose start`. Данные и ключи гостевых сессий сохраняются в томах Docker. Не включайте `.env` в архив для передачи.
 
-По адресу http://localhost:5282/ гость вводит имя, подбирает номер и управляет своими бронированиями в этом браузере. Кабинет связан с защищённым cookie на 30 дней. Для другого гостя используйте отдельный профиль браузера. Администратор открывает http://localhost:5282/admin/ и вводит логин admin и пароль из Hotel__AdminPassword. Базовые HTTP-учётные данные предназначены для локальной демонстрации. Для удалённого размещения требуется HTTPS.
+**Другие способы запуска.** Для Visual Studio 2022 выберите запускаемым проектом `HotelManagement.Api`, профиль `Hotel Local` и порт 5283. Для запуска через `dotnet run` используется порт 5282. Оба варианта требуют отдельной настройки PostgreSQL. [Подробная инструкция и решение ошибок](docs/deployment.md).
 
-- [Руководство пользователя](docs/user-guide.md)
-- [Контракт HTTP API](docs/contracts.md)
-- [База данных и транзакции](docs/database.md)
-- [Архитектура](docs/architecture.md)
-- [Проверка результата](docs/testing.md)
-- [Итоговый отчёт о доработке](docs/completion.md)
+## Как проверить работу
+
+1. На новой базе выберите номер 101 с сегодняшнего дня на две ночи. Стоимость проживания составит 5 000 ₽.
+2. Закажите завтрак на завтра в 09:00. Услуги составят 500 ₽, итог — 5 500 ₽.
+3. Откройте кабинет администратора, найдите гостя и нажмите «Заселить». Проверьте фактическое время заезда в истории.
+4. Оформите выезд сегодня. Обновите гостевую страницу. Будущий завтрак исключён, стоимость проживания осталась 5 000 ₽.
+
+## Документация
+
+| Задача | Материалы |
+|---|---|
+| Понять назначение и границы работы | [Предметная область](docs/project-scope.md) · [Руководство пользователя](docs/user-guide.md) |
+| Подготовить окружение | [Зависимости](docs/dependencies.md) · [Развёртывание](docs/deployment.md) |
+| Разобраться в коде | [Архитектура и решения](docs/architecture.md) · [Модули и классы](docs/modules.md) |
+| Проверить обмен данными | [HTTP API](docs/contracts.md) · [Схема PostgreSQL](docs/database.md) |
+| Проследить выполнение операций | [Бронирование](docs/protocol-room-reservation.md) · [Услуги](docs/protocol-service-booking.md) |
+| Воспроизвести проверки | [Тестирование](docs/testing.md) · [Требования и результаты](docs/completion.md) |
+| Сопоставить этапы и версии | [История разработки и правила Git](docs/version-control.md) |
+
+Документы `Этап_1`–`Этап_5` в корне описывают подготовку проекта. Рабочая версия хранит данные в PostgreSQL. Хранилища в памяти используются для тестов.
