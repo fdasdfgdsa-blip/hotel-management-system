@@ -1,6 +1,8 @@
 export function totals(booking) {
+  const note = booking.status === 'Cancelled' ? ' · Бронь отменена, услуги сняты. Сумма справочная.' :
+    booking.status === 'CheckedOut' ? ' · Учтены услуги до момента выезда включительно.' : '';
   return 'Проживание: ' + booking.totalPrice + ' ₽ · Услуги: ' + booking.servicesTotal +
-    ' ₽ · Итого: ' + booking.grandTotal + ' ₽';
+    ' ₽ · Итого: ' + booking.grandTotal + ' ₽' + note;
 }
 
 export function serviceLine(service, booking, path, send, reload, report) {
