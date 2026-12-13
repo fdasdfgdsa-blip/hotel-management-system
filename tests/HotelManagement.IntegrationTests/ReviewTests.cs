@@ -155,4 +155,78 @@ public sealed class ReviewTests : IDisposable
         (await client.DeleteAsync($"{url}/{item.Id}")).EnsureSuccessStatusCode();
         Assert.Equal(5600m, (await client.GetFromJsonAsync<BookingDto>(path))!.GrandTotal);
     }
+
+    private async Task<RoomDto> LoadRoom() =>
+        (await client.GetFromJsonAsync<RoomDto>($"/api/rooms/{Room}"))!;
+
+    [Fact]
+    public async Task OutdatedEditorCannotOverwriteRate()
+    {
+        var old = await LoadRoom();
+        var url = $"/api/manage/rooms/{Room}";
+        (await client.PutAsJsonAsync(url, old with { PricePerNight = 3900 })).EnsureSuccessStatusCode();
+        Assert.Equal(HttpStatusCode.Conflict, (await client.PutAsJsonAsync(url, old with { Capacity = 4 })).StatusCode);
+        Assert.Equal(3900m, (await LoadRoom()).PricePerNight);
+    }
+
+    [Fact]
+    public async Task GuestMustAcceptUpdatedRate()
+    {
+        var old = await LoadRoom();
+        (await client.PutAsJsonAsync($"/api/manage/rooms/{Room}", old with { PricePerNight = 3900 })).EnsureSuccessStatusCode();
+        client.DefaultRequestHeaders.Authorization = null;
+        (await client.PostAsJsonAsync("/guest-api/register", new { name = "Анна" })).EnsureSuccessStatusCode();
+        const string url = "/guest-api/bookings";
+        var request = new { roomId = Room, checkInDate = Today, checkOutDate = Today.AddDays(3), roomRevision = old.Revision };
+        Assert.Equal(HttpStatusCode.Conflict, (await client.PostAsJsonAsync(url, request)).StatusCode);
+        Assert.Empty((await client.GetFromJsonAsync<BookingDto[]>(url))!);
+        var accepted = await client.PostAsJsonAsync(url, request with { roomRevision = (await LoadRoom()).Revision });
+        Assert.Equal(11700m, (await accepted.Content.ReadFromJsonAsync<BookingDto>())!.TotalPrice);
+    }
+
+    [Fact]
+    public async Task ClosedRoomRequiresReopeningBeforeArrival()
+    {
+        var path = (await Book()).Headers.Location;
+        var url = $"/api/rooms/{Room}/availability";
+        (await client.PutAsJsonAsync(url, new { available = false })).EnsureSuccessStatusCode();
+        Assert.Equal(HttpStatusCode.Conflict, (await client.PostAsync($"{path}/check-in", null)).StatusCode);
+        Assert.Null((await client.GetFromJsonAsync<BookingDto>(path))!.ArrivedAt);
+        (await client.PutAsJsonAsync(url, new { available = true })).EnsureSuccessStatusCode();
+        (await client.PostAsync($"{path}/check-in", null)).EnsureSuccessStatusCode();
+    }
+
+    [Fact]
+    public async Task RoomNumberSurvivesRenaming()
+    {
+        var path = (await Book()).Headers.Location;
+        var url = $"/api/manage/rooms/{Room}";
+        var renamed = (await LoadRoom()) with { Number = "909" };
+        Assert.Equal(HttpStatusCode.Conflict, (await client.PutAsJsonAsync(url, renamed)).StatusCode);
+        (await client.PostAsync($"{path}/cancel", null)).EnsureSuccessStatusCode();
+        (await client.PutAsJsonAsync(url, renamed)).EnsureSuccessStatusCode();
+        Assert.Equal("101", (await client.GetFromJsonAsync<BookingDto>(path))!.RoomNumber);
+    }
+
+    [Fact]
+    public async Task ServiceQuantityIsBoundedForBothOperations()
+    {
+        var path = await BookWithBreakfast() + "/services";
+        var item = Assert.Single((await client.GetFromJsonAsync<BookedServiceDto[]>(path))!);
+        var order = new AddServiceRequest(item.ServiceId, 101, item.ServiceDate);
+        Assert.Equal(HttpStatusCode.BadRequest, (await client.PostAsJsonAsync(path, order)).StatusCode);
+        var url = $"{path}/{item.Id}";
+        Assert.Equal(HttpStatusCode.BadRequest, (await client.PutAsJsonAsync(url, new { quantity = 999999 })).StatusCode);
+        (await client.PutAsJsonAsync(url, new { quantity = 100 })).EnsureSuccessStatusCode();
+        Assert.Equal(100, Assert.Single((await client.GetFromJsonAsync<BookedServiceDto[]>(path))!).Quantity);
+    }
+
+    [Fact]
+    public async Task CategoryCasingCanChangeWithoutDuplicates()
+    {
+        const string url = "/api/manage/categories";
+        (await client.PostAsJsonAsync(url, new { name = "Comfort" })).EnsureSuccessStatusCode();
+        (await client.PutAsJsonAsync(url + "?current=Comfort", new { name = "COMFORT" })).EnsureSuccessStatusCode();
+        Assert.Equal(HttpStatusCode.Conflict, (await client.PostAsJsonAsync(url, new { name = "comfort" })).StatusCode);
+    }
 }
