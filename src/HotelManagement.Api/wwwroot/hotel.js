@@ -178,8 +178,8 @@ async function renderRooms() {
 
 const filters = byId('filters');
 for (const [value, name] of Object.entries(statuses)) filters.elements.status.add(new Option(name,value));
-filters.oninput = () => {
-  delete filters.dataset.guest;
+filters.oninput = event => {
+  if (event.target === filters.elements.query) delete filters.dataset.guest;
   renderBookings();
 };
 filters.onreset = () => {
@@ -214,8 +214,8 @@ function renderBookings() {
   const guests = new Map(state.guests.map(guest => [guest.id, guestName(guest)]));
   const f = Object.fromEntries(new FormData(filters));
   const cards = state.bookings.filter(b =>
-    (!filters.dataset.guest || b.guestId === filters.dataset.guest) &&
-    (guests.get(b.guestId) || '').toLowerCase().includes(f.query.trim().toLowerCase()) &&
+    (filters.dataset.guest ? b.guestId === filters.dataset.guest :
+      (guests.get(b.guestId) || '').toLowerCase().includes(f.query.trim().toLowerCase())) &&
     (!f.room || b.roomId === f.room) && (!f.status || b.status === f.status) &&
     (!f.from || b.checkOutDate > f.from) && (!f.to || b.checkInDate < f.to)
   ).map(booking => {
