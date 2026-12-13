@@ -213,6 +213,12 @@ function renderBookings() {
   const rooms = new Map(state.inventory.map(room => [room.id, room.number]));
   const guests = new Map(state.guests.map(guest => [guest.id, guestName(guest)]));
   const f = Object.fromEntries(new FormData(filters));
+  if (f.from && f.to && f.from >= f.to) {
+    const error = element('p', 'Конец периода должен быть позже начала.', 'form-error');
+    error.setAttribute('role', 'alert');
+    list.replaceChildren(error);
+    return;
+  }
   const cards = state.bookings.filter(b =>
     (filters.dataset.guest ? b.guestId === filters.dataset.guest :
       (guests.get(b.guestId) || '').toLowerCase().includes(f.query.trim().toLowerCase())) &&
