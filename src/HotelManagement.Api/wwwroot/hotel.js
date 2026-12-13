@@ -144,21 +144,21 @@ onSubmit(categoryForm, async data => {
 
 async function renderRooms() {
   const period = state.period;
+  const rooms = state.rooms;
   const availability = period
     ? await Promise.all(state.rooms.map(async room =>
         (await api('/rooms/' + room.id + '/availability?' + new URLSearchParams(period))).available))
     : state.rooms.map(room => room.isAvailable);
-  if (period !== state.period) return;
+  if (period !== state.period || rooms !== state.rooms) return;
   const cards = state.rooms.map((room, index) => {
     const available = availability[index];
     const card = element('article', undefined, 'card');
     const actions = element('div', undefined, 'actions');
     const reserve = action('Выбрать', () => {
       bookingForm.elements.roomId.value = room.id;
-      if (period) {
-        bookingForm.elements.checkInDate.value = period.checkInDate;
-        bookingForm.elements.checkOutDate.value = period.checkOutDate;
-      }
+      const dates = byId('availability-form').elements;
+      bookingForm.elements.checkInDate.value = dates.checkInDate.value;
+      bookingForm.elements.checkOutDate.value = dates.checkOutDate.value;
       location.hash = 'bookings';
     }, '');
     const changeAvailability = (text, available) => action(text, async () => {
@@ -166,7 +166,7 @@ async function renderRooms() {
       await refresh();
       notice(available ? 'Закрытие номера снято.' : 'Номер закрыт для новых броней.');
     });
-    const info = state.inventory.find(item => item.id === room.id);
+    const info = state.inventory.find(item => item.id === room.id) ?? {};
     const status = info.occupied ? 'Занят' : room.isAvailable ? 'Свободен' : 'Забронирован';
     reserve.disabled = !available;
     actions.append(action('Изменить', () => editRoom(room)), action('В архив', async () => {
@@ -321,6 +321,11 @@ for (const form of [bookingForm, byId('availability-form')]) {
   form.elements.checkInDate.value = inputDate(0);
   form.elements.checkOutDate.value = inputDate(2);
 }
+byId('availability-form').oninput = () => {
+  state.period = null;
+  renderRooms();
+  notice('Даты изменены. Проверьте доступность заново.');
+};
 onSubmit(byId('availability-form'), async data => {
   if (data.checkOutDate <= data.checkInDate) throw new Error(errors.INVALID_BOOKING_PERIOD);
   state.period = data;
