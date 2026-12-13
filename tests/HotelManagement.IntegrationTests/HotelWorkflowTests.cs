@@ -56,9 +56,10 @@ public sealed class HotelWorkflowTests
         using var client = factory.CreateClient();
         var request = new CreateBookingRequest(await HotelApiFactory.RegisterAsync(client), RoomId,
             DateOnly.FromDateTime(DateTime.Today).AddDays(0), DateOnly.FromDateTime(DateTime.Today).AddDays(2), null);
+        var other = request with { GuestId = await HotelApiFactory.RegisterAsync(client) };
         var responses = await Task.WhenAll(
             client.PostAsJsonAsync("/api/bookings", request),
-            client.PostAsJsonAsync("/api/bookings", request));
+            client.PostAsJsonAsync("/api/bookings", other));
         Assert.Equal(new[] { HttpStatusCode.Created, HttpStatusCode.Conflict },
             responses.Select(response => response.StatusCode).OrderBy(status => status).ToArray());
     }
