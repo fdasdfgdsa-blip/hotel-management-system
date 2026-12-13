@@ -1,117 +1,135 @@
-# 10. Описание API
+# HTTP API v1.1.2
 
-Клиентское приложение взаимодействует с системой через HTTP API.
+[Структура модулей](modules.md) · [Резервирование](protocol-room-reservation.md) · [Услуги](protocol-service-booking.md)
 
-Основные точки входа.
+Базовый адрес Docker — `http://127.0.0.1:5282`. Для профиля Hotel Local используйте порт 5283. Передавайте тела запросов с `Content-Type: application/json`. Идентификаторы `{id}` и `{item}` имеют формат UUID. Денежные значения указаны в рублях. Плановые даты имеют вид `yyyy-MM-dd`, время услуги — `yyyy-MM-ddTHH:mm:ss` по Москве без смещения.
 
-| Метод | Адрес | Назначение | Состояние |
-|-------|-------|-----------|-----------|
-| GET | /api/rooms | Получение списка номеров | Реализовано |
-| GET | /api/rooms/{id} | Получение номера | Реализовано |
-| POST | /api/bookings | Создание бронирования | Реализовано |
-| GET | /api/bookings/{id} | Получение бронирования | Реализовано |
-| POST | /api/bookings/{id}/cancel | Отмена бронирования | Реализовано |
-| POST | /api/bookings/{id}/check-in | Заселение гостя | Реализовано |
-| POST | /api/bookings/{id}/check-out | Выселение гостя | Реализовано |
-| POST | /api/bookings/{id}/services | Добавление услуги | Реализовано |
-| GET | /api/guests/{id} | Получение данных гостя | Реализовано |
-| GET | /api/services | Список дополнительных услуг | Реализовано |
-| GET | /api/rooms/{id}/availability | Проверка номера по query-параметрам `checkInDate` и `checkOutDate` | Реализовано |
-| PUT | /api/rooms/{id}/availability | Закрытие или открытие номера, тело `{"available":false}` | Реализовано |
-| GET | /api/bookings | История, необязательный фильтр `guestId` | Реализовано |
-| GET | /api/guests | Список зарегистрированных гостей | Реализовано |
-| POST | /api/guests | Регистрация гостя, тело `{"name":"Имя гостя"}` | Реализовано |
-| GET | /api/bookings/{id}/services | Заказанные по данной брони услуги | Реализовано |
+## Каталог без входа
 
-## Ответы реализованных точек входа
-
-| Точка входа | Статус | Тело |
+| Метод | Путь | Результат |
 |---|---|---|
-| `GET /api/rooms` | `200` | список `RoomDto` |
-| `POST /api/bookings` | `201` | `BookingDto`, заголовок `Location` |
-| | `400` | `{ "errorCode": "INVALID_REQUEST" }` или `{ "errorCode": "INVALID_BOOKING_PERIOD" }` |
-| | `404` | `{ "errorCode": "ROOM_NOT_FOUND" }` |
-| | `409` | `{ "errorCode": "ROOM_NOT_AVAILABLE" }` |
-| | `415` | без тела — заголовок `Content-Type` не `application/json` |
-| `GET /api/bookings/{id}` | `200` | `BookingDto` |
-| | `404` | `{ "errorCode": "BOOKING_NOT_FOUND" }`; если `id` не является GUID — без тела |
-| Любая | `500` | `{ "errorCode": "INTERNAL_ERROR" }` |
+| GET | `/api/rooms` | 200, массив RoomDto без архивных номеров |
+| GET | `/api/rooms/{id}` | 200, номер, либо 404 |
+| GET | `/api/rooms/{id}/availability` | 200, `{"available":true}` или false. Обязательны параметры `checkInDate` и `checkOutDate` |
+| GET | `/api/services` | 200, массив услуг с полями `id`, `name`, `price` |
 
-При отмене выполняется переход `Created → Cancelled`, при заселении
-`Created → CheckedIn`, при выселении `CheckedIn → CheckedOut`.
-Успешная операция возвращает `200` и обновлённый `BookingDto`.
-Недопустимый переход возвращает `409 INVALID_BOOKING_STATUS`.
-Отмена и выселение освобождают номер на оставшийся зарезервированный период.
+В RoomDto входят `id`, `number`, `categoryName`, `floor`, `pricePerNight`, `capacity`, `isAvailable` и `revision`. Поле `isAvailable` относится к сегодняшнему дню. Для периода используйте отдельный запрос. Пример чтения без записи в базу в PowerShell на компьютере с московским временем:
 
-При проверке доступности API возвращает `200` и объект с полем `available`.
-Неверный период даёт `400 INVALID_BOOKING_PERIOD`. Изменение доступности
-возвращает `204`, неизвестный номер даёт `404 ROOM_NOT_FOUND`.
-Регистрация гостя возвращает `201` и ссылку на карточку, неизвестный гость
-даёт `404 GUEST_NOT_FOUND`. Контракт заказа услуги описан в
-[протоколе добавления услуги](protocol-service-booking.md).
+```powershell
+$base = 'http://127.0.0.1:5282'
+$rooms = Invoke-RestMethod "$base/api/rooms"
+$room = $rooms | Select-Object -First 1
+$arrival = (Get-Date).ToString('yyyy-MM-dd')
+$departure = (Get-Date).AddDays(2).ToString('yyyy-MM-dd')
+Invoke-RestMethod "$base/api/rooms/$($room.id)/availability?checkInDate=$arrival&checkOutDate=$departure"
+```
 
+## Гостевой кабинет
 
----
+[HotelAccess.cs](../src/HotelManagement.Api/HotelAccess.cs) использует cookie `hotel-guest` с путём `/guest-api`, сроком 30 дней, HttpOnly и SameSite Strict. При HTTPS устанавливается Secure. Обработчики определяют владельца по защищённому идентификатору. Имя не служит паролем.
 
-# Контракты модулей в коде
+| Метод | Путь | Вход и успешный результат |
+|---|---|---|
+| POST | `/guest-api/register` | `{"name":"Анна Петрова"}`, 200 и карточка. При действующем cookie возвращается прежняя карточка |
+| GET | `/guest-api/me` | 200, поле `guest` с карточкой или null |
+| GET | `/guest-api/bookings` | 200, только свои брони. Комментарий скрыт |
+| POST | `/guest-api/bookings` | Номер, версия и даты. 201 и BookingDto |
+| POST | `/guest-api/bookings/{id}/cancel` | Без тела. 200 и отменённая бронь |
+| GET | `/guest-api/bookings/{id}/services` | 200, учитываемые позиции своей брони |
+| POST | `/guest-api/bookings/{id}/services` | Заказ услуги, 200 и BookedServiceDto |
+| PUT | `/guest-api/bookings/{id}/services/{item}` | `{"quantity":2}`, 200 |
+| DELETE | `/guest-api/bookings/{id}/services/{item}` | Отмена позиции, 200 |
 
-Контракты взаимодействия модулей находятся в проекте
-`src/HotelManagement.Contracts`. Модули ссылаются только на этот проект
-и не обращаются к классам друг друга напрямую.
+Без действующей сессии список и создание брони возвращают 401. Для операций над чужой бронью сервер возвращает 404. При переданном заголовке Origin изменяющие запросы должны исходить с адреса этого приложения.
 
-| Контракт | Получатель | Назначение |
-|----------|-----------|-----------|
-| `IRoomReservationService` | RoomModule | Резервирование номера на период (протокол № 1) |
-| `IRoomCatalogService` | RoomModule | Получение данных о номерах, в том числе цены за ночь |
+## Администратор
 
-DTO: `RoomDto`, `ReserveRoomRequest`, `ReserveRoomResult`,
-`CreateBookingRequest`, `BookingDto`, `CreateBookingResult`.
+Все следующие операции требуют HTTP Basic с именем `admin` и настроенным паролем. Названия маршрутов и коды ответа определены в [Program.cs](../src/HotelManagement.Api/Program.cs), [HotelEndpoints.cs](../src/HotelManagement.Api/HotelEndpoints.cs) и [Management.cs](../src/HotelManagement.Api/Management.cs).
 
-Коды ошибок резервирования вынесены в `RoomErrorCodes`:
-`ROOM_NOT_FOUND`, `ROOM_NOT_AVAILABLE`, `INVALID_BOOKING_PERIOD`.
+### Гости, брони и проживание
 
-Код `INVALID_REQUEST` (`BookingErrorCodes`) возвращается, если в запросе
-на бронирование не заполнены обязательные поля (`guestId`, `roomId`,
-`checkInDate`, `checkOutDate`) или тело запроса не удалось прочитать,
-например дата передана не в формате `yyyy-MM-dd`.
+| Метод | Путь | Вход и успешный результат |
+|---|---|---|
+| GET | `/api/guests` | 200, список гостей |
+| GET | `/api/guests/{id}` | 200, карточка |
+| POST | `/api/guests` | `{"name":"Анна Петрова"}`, 201 и Location |
+| PUT | `/api/guests/{id}` | Новое непустое имя до 120 символов, 204 |
+| GET | `/api/bookings` | 200, список. Можно передать `?guestId={uuid}` |
+| GET | `/api/bookings/{id}` | 200, BookingDto |
+| POST | `/api/bookings` | 201, BookingDto и Location |
+| GET | `/api/bookings/{id}/history` | 200, события `status` и `at` в порядке времени |
+| POST | `/api/bookings/{id}/cancel` | Created → Cancelled, 200 |
+| POST | `/api/bookings/{id}/check-in` | Created → CheckedIn, 200 |
+| POST | `/api/bookings/{id}/check-out` | CheckedIn → CheckedOut, 200 |
+| GET | `/api/bookings/{id}/services` | 200, список учитываемых позиций |
+| POST | `/api/bookings/{id}/services` | 201, BookedServiceDto и Location |
+| PUT | `/api/bookings/{id}/services/{item}` | `{"quantity":2}`, 200 |
+| DELETE | `/api/bookings/{id}/services/{item}` | 200, удаление отдельной позиции |
 
-Код `BOOKING_NOT_FOUND` (`BookingErrorCodes`) возвращается, если
-бронирование с указанным идентификатором не найдено.
+При смене статуса тело запроса не требуется. В ответе приходит обновлённая бронь. Интерфейс администратора выполняет поиск по имени, номеру, статусу и периоду на клиенте.
 
-При непредвиденной ошибке сервера возвращается код `INTERNAL_ERROR`
-(`ApiErrorCodes`).
+### Номера и категории
 
-`BookingModule` использует оба контракта: сначала получает номер
-через `IRoomCatalogService` (для расчёта стоимости), затем
-резервирует его через `IRoomReservationService`.
+| Метод | Путь | Вход и успешный результат |
+|---|---|---|
+| GET | `/api/manage/rooms` | 200, все номера, включая архивные. Поля `id`, `number`, `occupied`, `blocked`, `archived` |
+| POST | `/api/manage/rooms` | Карточка номера, 200 и `id` |
+| PUT | `/api/manage/rooms/{id}` | Полная карточка и `revision`, 200 и `id` |
+| DELETE | `/api/manage/rooms/{id}` | Архивирование без удаления истории, 204 |
+| PUT | `/api/rooms/{id}/availability` | `{"available":false}` закрывает, true открывает. 204 |
+| GET | `/api/manage/categories` | 200, массив названий |
+| POST | `/api/manage/categories` | `{"name":"Комфорт"}`, 204 |
+| PUT | `/api/manage/categories?current=Комфорт` | `{"name":"Комфорт плюс"}`, 204. Исходное имя кодируется в URL |
 
-## Гостевой API
+Обозначение номера — до 20 символов, категория — из существующего справочника, название до 80 символов. Этаж 1–200, вместимость 1–100, тариф 0,01–10 000 000 ₽ с точностью до копейки. Пример создания:
 
-Публичное чтение номеров и каталога услуг доступно через GET /api/rooms и GET /api/services. Остальные маршруты /api требуют HTTP Basic. POST /guest-api/register создаёт гостевой кабинет, GET /guest-api/me возвращает текущего гостя. GET и POST /guest-api/bookings читают и создают собственные брони. POST /guest-api/bookings/{id}/cancel отменяет бронь. GET и POST /guest-api/bookings/{id}/services работают с услугами своей брони. Идентификатор гостя сервер извлекает из защищённого cookie.
+```json
+{
+  "number": "305",
+  "categoryName": "Люкс",
+  "floor": 3,
+  "capacity": 2,
+  "pricePerNight": 7200
+}
+```
 
-## Расширение v1.1.0
+Для правки получите актуальную `revision` через `GET /api/rooms/{id}` и добавьте её к телу. Версия увеличивается и при переименовании категории. При конфликте перечитайте карточку и сверьте изменения перед повторной записью.
 
-| Метод и путь | Данные |
+## Данные брони и услуг
+
+Пример тела гостевого запроса на создание брони. Подставьте будущий свободный период и версию из каталога. Для администратора добавьте `guestId` существующей карточки и при необходимости `comment` до 500 символов.
+
+```json
+{
+  "roomId": "11111111-1111-1111-1111-111111111101",
+  "roomRevision": 1,
+  "checkInDate": "2030-05-10",
+  "checkOutDate": "2030-05-12"
+}
+```
+
+Оба кабинета передают `roomRevision`. Если поле пропущено, сервер для совместимости использует текущий тариф. В запросе цена не задаётся.
+
+| Поля BookingDto | Значение |
 |---|---|
-| GET /api/manage/rooms | Состояния occupied, blocked, archived, UUID и номер |
-| POST /api/manage/rooms, PUT /api/manage/rooms/{id} | number (до 20 знаков), categoryName из каталога, floor 1–200, capacity 1–100, pricePerNight от 0,01 до 10 млн с точностью до копейки. Ответ 200 с id. |
-| DELETE /api/manage/rooms/{id} | Архивирование, 204 или 409 при наличии резерва |
-| GET, POST /api/manage/categories | Список, создание с полем name до 80 знаков |
-| PUT /api/manage/categories?current=Люкс | Переименование, тело {"name":"Люкс плюс"} |
-| PUT /api/guests/{id} | Исправление имени, поле name до 120 знаков |
-| GET /api/bookings/{id}/history | События status и at по времени |
-| PUT, DELETE /api/bookings/{id}/services/{item} | Количество или отмена. Те же действия у владельца с префиксом /guest-api. |
+| `id`, `guestId`, `roomId`, `roomNumber` | Идентификаторы и обозначение номера, сохранённое в брони |
+| `checkInDate`, `checkOutDate`, `status`, `comment` | Период, состояние и служебный комментарий |
+| `createdAt`, `updatedAt`, `arrivedAt`, `departedAt` | Временные отметки, отсутствующие события могут иметь null |
+| `totalPrice`, `servicesTotal`, `grandTotal` | Проживание, услуги и их сумма. При отмене итог справочный |
 
-К операциям управления нужен Basic. Бронь с неизвестным гостем получает 404 GUEST_NOT_FOUND. В ответе брони totalPrice — проживание, servicesTotal — услуги, grandTotal — итог. createdAt, updatedAt, arrivedAt, departedAt могут быть пустыми. Поле comment доступно администратору. [Правила проживания](protocol-room-reservation.md).
+Заказ принимает `serviceId`, `quantity` и `serviceDate`. Позиция BookedServiceDto содержит `id`, `bookingId`, `serviceId`, `name`, `price`, `quantity`, `serviceDate` и `status`. Для PUT и DELETE в `{item}` передавайте `id` позиции. Обе операции при успехе возвращают `{"success":true}`. [Пример заказа и расчёт](protocol-service-booking.md).
 
-## Итоги в v1.1.1
+## Ошибки
 
-Для обоих кабинетов GET списка услуг возвращает позиции, входящие в servicesTotal. При Cancelled это пустой список и нулевая стоимость услуг. При CheckedOut исключены позиции позже departedAt. Поле grandTotal всегда равно totalPrice + servicesTotal. При отмене это справочная сумма, а не требование оплаты. Изменять услуги закрытой брони нельзя (409).
+Типичный ответ — `{"errorCode":"ROOM_NOT_AVAILABLE"}`. Часть отказов, включая некоторые ошибки управления каталогом и проверки доступа, не содержит JSON. Сначала проверяйте HTTP-статус.
 
-## Изменения 1.1.2
-
-GET /api/rooms и GET /api/rooms/{id} возвращают целое поле revision. При PUT /api/manage/rooms/{id} передайте revision из полученной карточки. При несовпадении или отсутствии версии сервер вернёт 409 STALE_ROOM. Снова прочитайте номер и предложите пользователю сверить изменения. При активной брони смена обозначения даёт 409 ACTIVE_NUMBER. Смена регистра собственной категории разрешена, совпадение с другой категорией даёт 409 DUPLICATE_CATEGORY.
-
-POST /api/bookings и POST /guest-api/bookings принимают roomRevision. Оба кабинета передают версию показанного номера. Расхождение даёт 409 STALE_ROOM без создания брони. Для совместимости запрос без roomRevision оформляется по текущему тарифу. В ответе roomNumber содержит обозначение на момент бронирования. Заселение в закрытый номер даёт 409 ROOM_BLOCKED.
-
-Для добавления и изменения услуги количество должно быть целым от 1 до 100. Выход за пределы даёт 400 INVALID_QUANTITY. Некорректный формат JSON или дробное значение дают 400 INVALID_REQUEST.
+| HTTP | Причина |
+|---|---|
+| 400 | `INVALID_REQUEST`, `INVALID_BOOKING_PERIOD`, `INVALID_QUANTITY`, `INVALID_SERVICE_DATE` или неверные поля карточки |
+| 401 / 403 | Отсутствуют действующие учётные данные или отклонён Origin |
+| 404 | `ROOM_NOT_FOUND`, `GUEST_NOT_FOUND`, `BOOKING_NOT_FOUND`, `SERVICE_NOT_FOUND` либо недоступный ресурс |
+| 409 | `ROOM_NOT_AVAILABLE`, `ROOM_BLOCKED`, `INVALID_BOOKING_STATUS`, `SERVICE_ALREADY_ADDED` |
+| 409 | `DUPLICATE_CATEGORY`, `DUPLICATE_ROOM`, `ACTIVE_BOOKING` при архивации, `ACTIVE_NUMBER` при перенумерации |
+| 409 | `STALE_ROOM` при несовпадении версии или правке номера без неё |
+| 415 | Неподдерживаемый тип содержимого запроса |
+| 500 | `INTERNAL_ERROR` при необработанной ошибке. Проверить журналы сервера |
