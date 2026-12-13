@@ -113,7 +113,7 @@ internal sealed partial class HotelStore : IBookingStore, IRoomStore, IGuestStor
         Query(BookingSelect + " WHERE id = @id", ReadBooking, ("@id", id)).SingleOrDefault();
 
     private const string BookingSelect =
-        "SELECT id, guest_id, room_id, arrival, departure, total, comment, status, created_at, updated_at, arrived_at, departed_at, (SELECT COALESCE(sum(price*quantity),0) FROM booking_services WHERE booking_id=bookings.id) FROM bookings";
+        "SELECT id, guest_id, room_id, arrival, departure, total, comment, status, created_at, updated_at, arrived_at, departed_at, (SELECT COALESCE(sum(price*quantity),0) FROM billable_services WHERE booking_id=bookings.id) FROM bookings";
 
     private static Room ReadRoom(NpgsqlDataReader row) => new()
     {

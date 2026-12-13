@@ -99,6 +99,27 @@ public sealed class ReviewTests : IDisposable
         Assert.Equal(HttpStatusCode.Conflict, (await client.DeleteAsync($"{url}/{Room}")).StatusCode);
     }
 
+    private async Task<string> BookWithBreakfast()
+    {
+        var path = (await Book()).Headers.Location!.ToString();
+        var order = new AddServiceRequest(Guid.Parse("33333333-3333-3333-3333-333333333301"), 2,
+            Today.AddDays(1).ToDateTime(new TimeOnly(9, 0)));
+        (await client.PostAsJsonAsync($"{path}/services", order)).EnsureSuccessStatusCode();
+        Assert.Equal(6000m, (await client.GetFromJsonAsync<BookingDto>(path))!.GrandTotal);
+        return path;
+    }
+
+    [Fact]
+    public async Task CancelledBookingExcludesServices()
+    {
+        var path = await BookWithBreakfast();
+        (await client.PostAsync($"{path}/cancel", null)).EnsureSuccessStatusCode();
+        var booking = await client.GetFromJsonAsync<BookingDto>(path);
+        Assert.Equal(0m, booking!.ServicesTotal);
+        Assert.Equal(5000m, booking.GrandTotal);
+        Assert.Empty((await client.GetFromJsonAsync<BookedServiceDto[]>($"{path}/services"))!);
+    }
+
     [Fact]
     public async Task ServicePricesAreFrozenAndOrdersCanChange()
     {

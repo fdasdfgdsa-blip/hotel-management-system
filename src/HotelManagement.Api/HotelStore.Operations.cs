@@ -178,7 +178,7 @@ internal sealed partial class HotelStore
     public IReadOnlyList<BookedServiceDto> ListBookingServices(Guid bookingId) =>
         Query("""
             SELECT bs.id, bs.booking_id, s.id, s.name, bs.price, bs.quantity, bs.service_date
-            FROM booking_services bs JOIN services s ON s.id = bs.service_id
+            FROM billable_services bs JOIN services s ON s.id = bs.service_id
             WHERE bs.booking_id = @id ORDER BY bs.service_date, bs.id
             """, row => new BookedServiceDto(row.GetGuid(0), row.GetGuid(1), row.GetGuid(2), row.GetString(3),
                 row.GetDecimal(4), row.GetInt32(5), row.GetDateTime(6), "Added"), ("@id", bookingId));

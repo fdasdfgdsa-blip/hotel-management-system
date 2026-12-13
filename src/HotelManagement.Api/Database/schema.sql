@@ -58,3 +58,8 @@ CREATE UNIQUE INDEX IF NOT EXISTS one_service_per_day ON booking_services(bookin
 
 ALTER TABLE rooms ADD COLUMN IF NOT EXISTS archived boolean NOT NULL DEFAULT false;
 CREATE TABLE IF NOT EXISTS categories(name text PRIMARY KEY);
+
+CREATE OR REPLACE VIEW billable_services AS
+SELECT bs.* FROM booking_services bs
+JOIN bookings b ON b.id = bs.booking_id
+WHERE b.status <> 'Cancelled';
