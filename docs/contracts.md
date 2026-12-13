@@ -88,3 +88,18 @@ DTO: `RoomDto`, `ReserveRoomRequest`, `ReserveRoomResult`,
 ## Гостевой API
 
 Публичное чтение номеров и каталога услуг доступно через GET /api/rooms и GET /api/services. Остальные маршруты /api требуют HTTP Basic. POST /guest-api/register создаёт гостевой кабинет, GET /guest-api/me возвращает текущего гостя. GET и POST /guest-api/bookings читают и создают собственные брони. POST /guest-api/bookings/{id}/cancel отменяет бронь. GET и POST /guest-api/bookings/{id}/services работают с услугами своей брони. Идентификатор гостя сервер извлекает из защищённого cookie.
+
+## Расширение v1.1.0
+
+| Метод и путь | Данные |
+|---|---|
+| GET /api/manage/rooms | Состояния occupied, blocked, archived, UUID и номер |
+| POST /api/manage/rooms, PUT /api/manage/rooms/{id} | number (до 20 знаков), categoryName из каталога, floor 1–200, capacity 1–100, pricePerNight от 0,01 до 10 млн с точностью до копейки. Ответ 200 с id. |
+| DELETE /api/manage/rooms/{id} | Архивирование, 204 или 409 при наличии резерва |
+| GET, POST /api/manage/categories | Список, создание с полем name до 80 знаков |
+| PUT /api/manage/categories?current=Люкс | Переименование, тело {"name":"Люкс плюс"} |
+| PUT /api/guests/{id} | Исправление имени, поле name до 120 знаков |
+| GET /api/bookings/{id}/history | События status и at по времени |
+| PUT, DELETE /api/bookings/{id}/services/{item} | Количество или отмена. Те же действия у владельца с префиксом /guest-api. |
+
+К операциям управления нужен Basic. Бронь с неизвестным гостем получает 404 GUEST_NOT_FOUND. В ответе брони totalPrice — проживание, servicesTotal — услуги, grandTotal — итог. createdAt, updatedAt, arrivedAt, departedAt могут быть пустыми. Поле comment доступно администратору. [Правила проживания](protocol-room-reservation.md).
