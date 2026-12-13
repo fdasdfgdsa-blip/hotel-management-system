@@ -62,9 +62,9 @@ internal sealed partial class HotelStore
         using var tx = Begin();
         LockCatalog();
         name = name.Trim();
-        if (Categories().Contains(name, StringComparer.OrdinalIgnoreCase))
+        if (Categories().Any(item => item != current && string.Equals(item, name, StringComparison.OrdinalIgnoreCase)))
         {
-            return Results.Conflict();
+            return Results.Conflict(new { errorCode = "DUPLICATE_CATEGORY" });
         }
 
         if (current is null)

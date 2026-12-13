@@ -6,6 +6,7 @@ const day = new Intl.DateTimeFormat('ru-RU', { day: 'numeric', month: 'short', y
 const statuses = { Created: 'Забронирован', CheckedIn: 'Гость заселён', CheckedOut: 'Гость выселен', Cancelled: 'Отменён' };
 const errors = {
   STALE_ROOM: 'Карточка изменилась. Снова нажмите «Изменить» и проверьте данные.',
+  DUPLICATE_CATEGORY: 'Категория с таким названием уже существует.',
   DUPLICATE_ROOM: 'Такой номер уже есть в каталоге или архиве.',
   ACTIVE_BOOKING: 'Для архива сначала завершите активные брони.',
   INVALID_REQUEST: 'Проверьте заполнение полей.',
