@@ -53,10 +53,10 @@ internal sealed partial class HotelStore : IBookingStore, IRoomStore, IGuestStor
     }
 
     IReadOnlyList<Room> IRoomStore.GetAll() =>
-        Query("SELECT id, number, category, floor, price, capacity FROM rooms WHERE NOT archived", ReadRoom);
+        Query("SELECT id, number, category, floor, price, capacity, revision FROM rooms WHERE NOT archived", ReadRoom);
 
     Room? IRoomStore.Find(Guid id) =>
-        Query("SELECT id, number, category, floor, price, capacity FROM rooms WHERE id = @id AND NOT archived",
+        Query("SELECT id, number, category, floor, price, capacity, revision FROM rooms WHERE id = @id AND NOT archived",
             ReadRoom, ("@id", id)).SingleOrDefault();
 
     public void LockRate(Guid roomId) => LockRoom(roomId);
@@ -122,7 +122,8 @@ internal sealed partial class HotelStore : IBookingStore, IRoomStore, IGuestStor
         CategoryName = row.GetString(2),
         Floor = row.GetInt32(3),
         PricePerNight = row.GetDecimal(4),
-        Capacity = row.GetInt32(5)
+        Capacity = row.GetInt32(5),
+        Revision = row.GetInt32(6)
     };
 
     private static HotelBooking ReadBooking(NpgsqlDataReader row) => new()

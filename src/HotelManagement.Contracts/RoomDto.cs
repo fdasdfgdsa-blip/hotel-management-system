@@ -7,4 +7,5 @@ public record RoomDto(
     int Floor,
     decimal PricePerNight,
     int Capacity,
-    bool IsAvailable);
+    bool IsAvailable,
+    int Revision = 1);

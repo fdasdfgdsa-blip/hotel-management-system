@@ -12,5 +12,7 @@ public class Room
 
     public decimal PricePerNight { get; init; }
 
+    public int Revision { get; init; }
+
     public int Capacity { get; init; }
 }

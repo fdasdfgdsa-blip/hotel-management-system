@@ -2,7 +2,7 @@ using HotelManagement.Contracts;
 
 namespace HotelManagement.Api;
 
-internal record RoomInput(string Number, string CategoryName, int Floor, decimal PricePerNight, int Capacity);
+internal record RoomInput(string Number, string CategoryName, int Floor, decimal PricePerNight, int Capacity, int? Revision = null);
 internal record CategoryInput(string Name);
 
 internal static class Management
@@ -78,7 +78,7 @@ internal sealed partial class HotelStore
                 return Results.NotFound();
             }
 
-            Execute("UPDATE rooms SET category=@name WHERE category=@old", ("@name", name), ("@old", current));
+            Execute("UPDATE rooms SET category=@name, revision=revision+1 WHERE category=@old", ("@name", name), ("@old", current));
         }
         tx.Commit();
         return Results.NoContent();
@@ -108,9 +108,24 @@ internal sealed partial class HotelStore
             return Results.Conflict(new { errorCode = "DUPLICATE_ROOM" });
         }
 
+        if (existing.HasValue)
+        {
+            LockRoom(id);
+            var current = ((HotelManagement.Rooms.IRoomStore)this).Find(id);
+            if (current is null)
+            {
+                return Results.NotFound();
+            }
+
+            if (room.Revision != current.Revision)
+            {
+                return Results.Conflict(new { errorCode = "STALE_ROOM" });
+            }
+        }
+
         var sql = existing is null
             ? "INSERT INTO rooms(id,number,category,floor,price,capacity) VALUES (@id,@number,@category,@floor,@price,@capacity)"
-            : "UPDATE rooms SET number=@number,category=@category,floor=@floor,price=@price,capacity=@capacity WHERE id=@id AND NOT archived";
+            : "UPDATE rooms SET revision=revision+1,number=@number,category=@category,floor=@floor,price=@price,capacity=@capacity WHERE id=@id AND NOT archived";
         if (Execute(sql, ("@id", id), ("@number", number), ("@category", room.CategoryName),
             ("@floor", room.Floor), ("@price", room.PricePerNight), ("@capacity", room.Capacity)) == 0)
         {

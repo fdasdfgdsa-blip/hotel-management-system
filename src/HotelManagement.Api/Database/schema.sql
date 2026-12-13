@@ -64,3 +64,5 @@ SELECT bs.* FROM booking_services bs
 JOIN bookings b ON b.id = bs.booking_id
 WHERE b.status <> 'Cancelled'
   AND (b.departed_at IS NULL OR bs.service_date <= (b.departed_at AT TIME ZONE 'Europe/Moscow'));
+
+ALTER TABLE rooms ADD COLUMN IF NOT EXISTS revision integer NOT NULL DEFAULT 1;

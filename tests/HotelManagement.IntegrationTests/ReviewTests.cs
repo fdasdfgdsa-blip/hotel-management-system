@@ -91,7 +91,7 @@ public sealed class ReviewTests : IDisposable
         Assert.Equal(HttpStatusCode.Conflict, (await client.PostAsJsonAsync(url, room)).StatusCode);
         var rooms = await client.GetFromJsonAsync<RoomDto[]>("/api/rooms");
         var id = rooms!.Single(r => r.Number == "405").Id;
-        (await client.PutAsJsonAsync($"{url}/{id}", room with { floor = 5 })).EnsureSuccessStatusCode();
+        (await client.PutAsJsonAsync($"{url}/{id}", new { room.number, room.categoryName, floor = 5, room.capacity, room.pricePerNight, revision = 1 })).EnsureSuccessStatusCode();
         Assert.Equal(5, (await client.GetFromJsonAsync<RoomDto>($"/api/rooms/{id}"))!.Floor);
         (await client.DeleteAsync($"{url}/{id}")).EnsureSuccessStatusCode();
         Assert.Equal(HttpStatusCode.NotFound, (await client.GetAsync($"/api/rooms/{id}")).StatusCode);

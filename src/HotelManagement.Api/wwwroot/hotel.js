@@ -5,6 +5,7 @@ const money = new Intl.NumberFormat('ru-RU', { style: 'currency', currency: 'RUB
 const day = new Intl.DateTimeFormat('ru-RU', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' });
 const statuses = { Created: 'Забронирован', CheckedIn: 'Гость заселён', CheckedOut: 'Гость выселен', Cancelled: 'Отменён' };
 const errors = {
+  STALE_ROOM: 'Карточка изменилась. Снова нажмите «Изменить» и проверьте данные.',
   DUPLICATE_ROOM: 'Такой номер уже есть в каталоге или архиве.',
   ACTIVE_BOOKING: 'Для архива сначала завершите активные брони.',
   INVALID_REQUEST: 'Проверьте заполнение полей.',
@@ -110,6 +111,7 @@ roomForm.onreset = () => {
 };
 function editRoom(room) {
   roomForm.dataset.id = room.id;
+  roomForm.dataset.revision = room.revision;
   byId('catalog').open = true;
   for (const field of ['number','categoryName','floor','capacity','pricePerNight'])
     roomForm.elements[field].value = room[field];
@@ -119,7 +121,13 @@ function editRoom(room) {
 onSubmit(roomForm, async data => {
   const id = roomForm.dataset.id;
   for (const key of ['floor','capacity','pricePerNight']) data[key] = Number(data[key]);
-  await api('/manage/rooms' + (id ? '/' + id : ''), id ? 'PUT' : 'POST', data);
+  if (id) data.revision = Number(roomForm.dataset.revision);
+  try {
+    await api('/manage/rooms' + (id ? '/' + id : ''), id ? 'PUT' : 'POST', data);
+  } catch (error) {
+    await refresh();
+    throw error;
+  }
   roomForm.reset();
   await refresh();
   notice('Номер сохранён.');

@@ -41,6 +41,7 @@ public class RoomCatalogService : IRoomCatalogService
             room.Floor,
             room.PricePerNight,
             room.Capacity,
-            _store.IsFree(room.Id, today));
+            _store.IsFree(room.Id, today),
+            room.Revision);
     }
 }
