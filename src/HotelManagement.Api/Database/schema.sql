@@ -52,3 +52,6 @@ CREATE TABLE IF NOT EXISTS booking_history(
  booking_id uuid REFERENCES bookings(id), status text NOT NULL, changed_at timestamptz NOT NULL DEFAULT clock_timestamp()
 );
 CREATE INDEX IF NOT EXISTS history_booking ON booking_history(booking_id,changed_at);
+
+ALTER TABLE booking_services DROP CONSTRAINT IF EXISTS booking_services_booking_id_service_id_key;
+CREATE UNIQUE INDEX IF NOT EXISTS one_service_per_day ON booking_services(booking_id,service_id,(service_date::date));

@@ -111,7 +111,7 @@ internal sealed partial class HotelStore
         }
 
         var date = DateOnly.FromDateTime(request.ServiceDate);
-        if (date < booking.CheckInDate || date >= booking.CheckOutDate)
+        if (request.ServiceDate.Kind != DateTimeKind.Unspecified || request.ServiceDate <= DateTime.Now || date < booking.CheckInDate || date >= booking.CheckOutDate)
         {
             return (null, ServiceErrorCodes.InvalidServiceDate);
         }
@@ -126,7 +126,7 @@ internal sealed partial class HotelStore
             request.Quantity, request.ServiceDate, "Added");
         int inserted = Execute("""
             INSERT INTO booking_services VALUES (@id, @booking, @service, @quantity, @date, @price)
-            ON CONFLICT(booking_id, service_id) DO NOTHING
+            ON CONFLICT DO NOTHING
             """, ("@id", item.Id), ("@booking", bookingId), ("@service", service.Id),
             ("@quantity", item.Quantity), ("@date", DateTime.SpecifyKind(item.ServiceDate, DateTimeKind.Unspecified)), ("@price", item.Price));
         if (inserted == 0)
@@ -134,8 +134,29 @@ internal sealed partial class HotelStore
             return (null, ServiceErrorCodes.ServiceAlreadyAdded);
         }
 
+        TouchBooking(bookingId);
         transaction.Commit();
         return (item, null);
+    }
+
+    private void TouchBooking(Guid id) =>
+        Execute("UPDATE bookings SET updated_at=clock_timestamp() WHERE id=@id", ("@id", id));
+
+    public IResult ModifyService(Guid id, Guid item, int? quantity)
+    {
+        if (quantity is <= 0) return HotelEndpoints.Error(ServiceErrorCodes.InvalidQuantity);
+        using var transaction = Begin();
+        LockBooking(id);
+        if (Find(id)?.Status is not (BookingStatuses.Created or BookingStatuses.CheckedIn))
+            return HotelEndpoints.Error(BookingErrorCodes.InvalidStatus);
+        string sql = quantity.HasValue ? "UPDATE booking_services SET quantity=@quantity" : "DELETE FROM booking_services";
+        int count = Execute(sql + " WHERE booking_id=@id AND id=@item AND service_date>@now",
+            ("@id", id), ("@item", item), ("@now", DateTime.SpecifyKind(DateTime.Now, DateTimeKind.Unspecified)),
+            ("@quantity", quantity ?? 0));
+        if (count == 0) return HotelEndpoints.Error(ServiceErrorCodes.InvalidServiceDate);
+        TouchBooking(id);
+        transaction.Commit();
+        return Results.Ok(new { success = true });
     }
 
     public IReadOnlyList<BookedServiceDto> ListBookingServices(Guid bookingId) =>

@@ -84,6 +84,10 @@ internal static class HotelAccess
         });
         group.MapGet("/me", (HttpContext context, GuestService guests) =>
             Results.Ok(new { guest = GuestId(context, protector) is { } id ? guests.Find(id) : null }));
+        group.MapPut("/bookings/{id:guid}/services/{item:guid}", (Guid id, Guid item, QuantityRequest request, HttpContext context, HotelStore store) =>
+            OwnsBooking(id, context, protector, store) ? store.ModifyService(id, item, request.Quantity) : Results.NotFound());
+        group.MapDelete("/bookings/{id:guid}/services/{item:guid}", (Guid id, Guid item, HttpContext context, HotelStore store) =>
+            OwnsBooking(id, context, protector, store) ? store.ModifyService(id, item, null) : Results.NotFound());
         group.MapGet("/bookings", (HttpContext context, HotelStore store) =>
             GuestId(context, protector) is { } id ? Results.Ok(store.ListBookings(id)) : Results.Unauthorized());
         group.MapPost("/bookings", async (GuestBookingRequest request, HttpContext context, BookingService bookings,

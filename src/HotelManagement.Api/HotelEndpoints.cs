@@ -70,6 +70,10 @@ internal static class HotelEndpoints
         app.MapGet("/api/guests/{id:guid}", (Guid id, GuestService guests) =>
             guests.Find(id) is { } guest ? Results.Ok(guest) : Error("GUEST_NOT_FOUND"));
 
+        app.MapPut("/api/bookings/{id:guid}/services/{item:guid}", (Guid id, Guid item, QuantityRequest request, HttpContext context, HotelStore store) =>
+            store.ModifyService(id, item, request.Quantity));
+        app.MapDelete("/api/bookings/{id:guid}/services/{item:guid}", (Guid id, Guid item, HttpContext context, HotelStore store) =>
+            store.ModifyService(id, item, null));
         app.MapGet("/api/services", (BookingServiceCatalog services) => Results.Ok(services.GetCatalog()));
         app.MapGet("/api/bookings/{id:guid}/services", (Guid id, HotelStore store, BookingServiceCatalog services) =>
             store.Find(id) is null ? Error(BookingErrorCodes.BookingNotFound) : Results.Ok(services.GetForBooking(id)));
@@ -104,3 +108,5 @@ internal static class HotelEndpoints
 internal sealed record CreateGuestRequest(string? Name);
 
 internal sealed record SetRoomAvailabilityRequest(bool? Available);
+
+internal sealed record QuantityRequest(int Quantity);
