@@ -223,6 +223,7 @@ function renderBookings() {
   const list = byId('booking-list');
   const rooms = new Map(state.inventory.map(room => [room.id, room.number]));
   const guests = new Map(state.guests.map(guest => [guest.id, guestName(guest)]));
+  if (filters.dataset.guest) filters.elements.query.value = guests.get(filters.dataset.guest) ?? '';
   const f = Object.fromEntries(new FormData(filters));
   if (f.from && f.to && f.from >= f.to) {
     const error = element('p', 'Конец периода должен быть позже начала.', 'form-error');
