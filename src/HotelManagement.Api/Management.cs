@@ -9,6 +9,8 @@ internal static class Management
 {
     internal static void MapManagement(this WebApplication app)
     {
+        app.MapPut("/api/guests/{id:guid}", (Guid id, CreateGuestRequest input, HotelStore store) =>
+            store.RenameGuest(id, input.Name));
         var group = app.MapGroup("/api/manage");
         group.MapGet("/rooms", (HotelStore store) => store.RoomStates());
         group.MapGet("/categories", (HotelStore store) => store.Categories());
@@ -22,6 +24,13 @@ internal static class Management
 
 internal sealed partial class HotelStore
 {
+    public IResult RenameGuest(Guid id, string? name)
+    {
+        if (string.IsNullOrWhiteSpace(name) || name.Trim().Length > 120) return Results.BadRequest();
+        return Execute("UPDATE guests SET name=@name WHERE id=@id", ("@name", name.Trim()), ("@id", id)) == 1
+            ? Results.NoContent() : Results.NotFound();
+    }
+
     public object RoomStates() => Query("""
         SELECT id, number, archived, EXISTS(SELECT FROM blocked_rooms WHERE room_id=r.id),
             EXISTS(SELECT FROM bookings WHERE room_id=r.id AND status='CheckedIn')
