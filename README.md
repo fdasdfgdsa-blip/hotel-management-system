@@ -2,11 +2,11 @@
 
 Локальное веб-приложение на C# и ASP.NET Core (.NET 9). Система ведёт каталог номеров, карточки гостей, бронирования и дополнительные услуги. При запуске создаются таблицы PostgreSQL и добавляются три номера и две услуги.
 
-[Скачать ZIP v1.1.0](https://github.com/fdasdfgdsa-blip/hotel-management-system/archive/refs/tags/v1.1.0.zip) · [Результаты проверки](docs/completion.md) · [Диагностика запуска](docs/deployment.md)
+[Скачать ZIP v1.1.1](https://github.com/fdasdfgdsa-blip/hotel-management-system/archive/refs/tags/v1.1.1.zip) · [Результаты проверки](docs/completion.md) · [Диагностика запуска](docs/deployment.md)
 
 ## Скачать и запустить
 
-На странице тега `v1.1.0` скачайте **Source code (zip)** и распакуйте архив целиком. Извлеките файлы до открытия решения. Команды ниже выполняются в папке с `HotelManagement.sln`.
+На странице тега `v1.1.1` скачайте **Source code (zip)** и распакуйте архив целиком. Извлеките файлы до открытия решения. Команды ниже выполняются в папке с `HotelManagement.sln`.
 
 ### Docker Desktop
 
