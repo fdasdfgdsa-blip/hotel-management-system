@@ -35,7 +35,7 @@ test('Дата, статус и номер сохраняют карточку �
   assert.equal(await cards.count(), 1);
   await field('status').selectOption('Created');
   assert.equal(await cards.count(), 1);
-  await field('room').selectOption({ label: '101' });
+  await field('room').selectOption('11111111-1111-1111-1111-111111111101');
   assert.equal(await cards.count(), 1);
   await page.getByText('Все брони', { exact: true }).click();
   assert.equal(await cards.count(), 2);
@@ -51,4 +51,27 @@ test('Обратный и пустой период скрывают резул�
   }
   await field('to').fill('2030-01-04');
   assert.equal(await cards.count(), 1);
+});
+
+test('Enter сохраняет фильтр, а тёзки различимы в форме брони', async t => {
+  const { page, cards, field } = await journal(t);
+  const names = await page.locator('#booking-form [name=guestId] option').allTextContents();
+  assert.notEqual(names[1], names[2]);
+  await field('query').fill('Николай');
+  await field('query').press('Enter');
+  assert.equal(await field('query').inputValue(), 'Николай');
+  assert.equal(await cards.count(), 0);
+});
+
+test('После смены дат выбор переносит только видимый период', async t => {
+  const { page } = await journal(t);
+  await page.click('nav a[href="#rooms"]');
+  const dates = page.locator('#availability-form');
+  await dates.locator('[name=checkInDate]').fill('2090-01-10');
+  await dates.locator('[name=checkOutDate]').fill('2090-01-12');
+  await dates.locator('button').click();
+  await page.locator('#room-list').getByText(/доступен на период/).first().waitFor();
+  await dates.locator('[name=checkInDate]').fill('2090-01-11');
+  await page.locator('#room-list button:enabled').filter({ hasText: 'Выбрать' }).first().click();
+  assert.equal(await page.inputValue('#booking-form [name=checkInDate]'), '2090-01-11');
 });
