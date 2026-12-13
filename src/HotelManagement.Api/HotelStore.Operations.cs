@@ -57,6 +57,11 @@ internal sealed partial class HotelStore
                 return (null, BookingErrorCodes.InvalidStatus);
             }
 
+            if (Query("SELECT 1 FROM blocked_rooms WHERE room_id=@room", row => 1, ("@room", booking.RoomId)).Count > 0)
+            {
+                return (null, "ROOM_BLOCKED");
+            }
+
             if (Query("SELECT 1 FROM bookings WHERE room_id=@room AND status='CheckedIn'",
                 row => 1, ("@room", booking.RoomId)).Count > 0)
             {

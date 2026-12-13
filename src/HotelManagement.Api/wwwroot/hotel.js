@@ -12,6 +12,7 @@ const errors = {
   ACTIVE_BOOKING: 'Для архива сначала завершите активные брони.',
   INVALID_REQUEST: 'Проверьте заполнение полей.',
   INVALID_BOOKING_PERIOD: 'Заезд с сегодняшнего дня, выезд позже заезда.',
+  ROOM_BLOCKED: 'Номер закрыт. Перед заселением откройте его в разделе «Номера».',
   ROOM_NOT_FOUND: 'Номер не найден.',
   ROOM_NOT_AVAILABLE: 'Номер недоступен на эти даты.',
   INVALID_BOOKING_STATUS: 'Операция недоступна для текущего статуса бронирования.',
@@ -249,7 +250,8 @@ function renderBookings() {
       notice(message);
     });
     if (booking.status === 'Created') {
-      actions.append(transition('Заселить', 'check-in', 'Гость заселён.'),
+      const blocked = state.inventory.find(room => room.id === booking.roomId)?.blocked;
+      actions.append(blocked ? element('p',errors.ROOM_BLOCKED) : transition('Заселить', 'check-in', 'Гость заселён.'),
         transition('Отменить бронь', 'cancel', 'Бронирование отменено.'));
     }
     if (booking.status === 'CheckedIn') actions.append(transition('Выселить', 'check-out', 'Гость выселен.'));

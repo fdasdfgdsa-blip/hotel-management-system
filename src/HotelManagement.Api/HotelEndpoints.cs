@@ -99,7 +99,7 @@ internal static class HotelEndpoints
         {
             BookingErrorCodes.BookingNotFound or RoomErrorCodes.RoomNotFound or "GUEST_NOT_FOUND"
                 or ServiceErrorCodes.ServiceNotFound => Results.NotFound(body),
-            RoomErrorCodes.RoomNotAvailable or BookingErrorCodes.InvalidStatus or ServiceErrorCodes.ServiceAlreadyAdded => Results.Conflict(body),
+            "ROOM_BLOCKED" or RoomErrorCodes.RoomNotAvailable or BookingErrorCodes.InvalidStatus or ServiceErrorCodes.ServiceAlreadyAdded => Results.Conflict(body),
             _ => Results.BadRequest(body)
         };
     }
