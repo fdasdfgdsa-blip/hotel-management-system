@@ -1,7 +1,7 @@
+using System.Net.Http.Json;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Npgsql;
-using System.Net.Http.Json;
 
 namespace HotelManagement.IntegrationTests;
 

@@ -4,6 +4,8 @@ const money = new Intl.NumberFormat('ru-RU', { style: 'currency', currency: 'RUB
 const day = new Intl.DateTimeFormat('ru-RU', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' });
 const statuses = { Created: 'Забронирован', CheckedIn: 'Гость заселён', CheckedOut: 'Гость выселен', Cancelled: 'Отменён' };
 const errors = {
+  DUPLICATE_ROOM: 'Такой номер уже есть в каталоге или архиве.',
+  ACTIVE_BOOKING: 'Для архива сначала завершите активные брони.',
   INVALID_REQUEST: 'Проверьте заполнение полей.',
   INVALID_BOOKING_PERIOD: 'Дата выезда должна быть позже даты заезда.',
   ROOM_NOT_FOUND: 'Номер не найден.',
@@ -99,6 +101,36 @@ function inputDate(offset) {
   return date.getFullYear() + '-' + month + '-' + String(date.getDate()).padStart(2, '0');
 }
 
+const roomForm = byId('room-form');
+const categoryForm = byId('category-form');
+roomForm.onreset = () => {
+  delete roomForm.dataset.id;
+  byId('save-room').textContent = 'Добавить номер';
+};
+function editRoom(room) {
+  roomForm.dataset.id = room.id;
+  byId('catalog').open = true;
+  for (const field of ['number','categoryName','floor','capacity','pricePerNight'])
+    roomForm.elements[field].value = room[field];
+  byId('save-room').textContent = 'Сохранить номер';
+  roomForm.elements.number.focus();
+}
+onSubmit(roomForm, async data => {
+  const id = roomForm.dataset.id;
+  for (const key of ['floor','capacity','pricePerNight']) data[key] = Number(data[key]);
+  await api('/manage/rooms' + (id ? '/' + id : ''), id ? 'PUT' : 'POST', data);
+  roomForm.reset();
+  await refresh();
+  notice('Номер сохранён.');
+});
+onSubmit(categoryForm, async data => {
+  const suffix = data.current ? '?current=' + encodeURIComponent(data.current) : '';
+  await api('/manage/categories' + suffix, data.current ? 'PUT' : 'POST', { name: data.name });
+  categoryForm.reset();
+  await refresh();
+  notice('Категория сохранена.');
+});
+
 async function renderRooms() {
   const period = state.period;
   const availability = period
@@ -123,12 +155,20 @@ async function renderRooms() {
       await refresh();
       notice(available ? 'Закрытие номера снято.' : 'Номер закрыт для новых броней.');
     });
-    reserve.disabled = Boolean(period && !available);
+    const info = state.inventory.find(item => item.id === room.id);
+    const status = info.occupied ? 'Занят' : room.isAvailable ? 'Свободен' : 'Забронирован';
+    reserve.disabled = !available;
+    actions.append(action('Изменить', () => editRoom(room)), action('В архив', async () => {
+      if (!confirm('Архивировать номер ' + room.number + '?')) return;
+      await api('/manage/rooms/' + room.id, 'DELETE');
+      roomForm.reset();
+      await refresh();
+    }));
     actions.append(reserve, changeAvailability('Закрыть', false), changeAvailability('Открыть', true));
     card.append(element('h2', 'Номер ' + room.number), element('p', room.categoryName),
       element('p', room.floor + ' этаж, мест: ' + room.capacity, 'muted'),
       element('p', money.format(room.pricePerNight) + ' за ночь'),
-      element('p', (available ? 'Свободен' : 'Недоступен') + (period ? ' на выбранные даты' : ' сегодня'), 'muted'),
+      element('p', (info.blocked ? (info.occupied ? 'Занят, закрыт для новых броней' : 'Закрыт') : status + ' сегодня') + (period ? (available ? ' · доступен на период' : ' · недоступен на период') : ''), 'muted'),
       actions);
     return card;
   });
@@ -137,7 +177,7 @@ async function renderRooms() {
 
 function renderBookings() {
   const list = byId('booking-list');
-  const rooms = new Map(state.rooms.map(room => [room.id, room.number]));
+  const rooms = new Map(state.inventory.map(room => [room.id, room.number]));
   const guests = new Map(state.guests.map(guest => [guest.id, guestName(guest)]));
   const cards = state.bookings.map(booking => {
     const path = '/bookings/' + booking.id;
@@ -183,6 +223,11 @@ async function openServices(booking) {
 }
 
 async function refresh() {
+  const categories = await api('/manage/categories');
+  const choices = categories.map(name => ({ id: name, name }));
+  updateOptions(categoryForm.elements.current, choices, item => item.name, 'Новая категория');
+  updateOptions(roomForm.elements.categoryName, choices, item => item.name, 'Выберите категорию');
+  state.inventory = await api('/manage/rooms');
   [state.rooms, state.guests, state.services, state.bookings] =
     await Promise.all(['/rooms', '/guests', '/services', '/bookings'].map(path => api(path)));
   updateOptions(bookingForm.elements.guestId, state.guests, guestName, 'Выберите гостя');

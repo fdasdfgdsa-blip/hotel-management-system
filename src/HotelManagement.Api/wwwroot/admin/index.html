@@ -28,6 +28,23 @@
         <label>Выезд<input name="checkOutDate" type="date" required></label>
         <button>Проверить даты</button>
       </form>
+      <details class="panel" id="catalog">
+        <summary>Управление номерами и категориями</summary>
+        <form id="category-form" class="fields">
+          <label>Категория<select name="current"></select></label>
+          <label>Название<input name="name" required maxlength="80"></label>
+          <button>Сохранить категорию</button>
+        </form>
+        <form id="room-form" class="fields">
+          <label>Номер<input name="number" maxlength="20" required></label>
+          <label>Категория<select name="categoryName" required></select></label>
+          <label>Этаж<input name="floor" type="number" min="1" max="200" required></label>
+          <label>Мест<input name="capacity" type="number" min="1" max="100" required></label>
+          <label>Цена за ночь<input name="pricePerNight" type="number" min="0.01" step="0.01" max="10000000" required></label>
+          <button id="save-room">Добавить номер</button>
+          <button type="reset" class="secondary">Сбросить</button>
+        </form>
+      </details>
       <div id="room-list" class="cards"></div>
     </section>
     <section id="bookings" hidden>

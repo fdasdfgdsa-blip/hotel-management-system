@@ -11,9 +11,14 @@ using Microsoft.AspNetCore.Diagnostics;
 var builder = WebApplication.CreateBuilder(args);
 
 if (string.IsNullOrWhiteSpace(builder.Configuration.GetConnectionString("Hotel")))
+{
     throw new InvalidOperationException("Задайте ConnectionStrings__Hotel для PostgreSQL.");
+}
+
 if (string.IsNullOrWhiteSpace(builder.Configuration["Hotel:AdminPassword"]))
+{
     throw new InvalidOperationException("Задайте пароль администратора Hotel__AdminPassword.");
+}
 
 string keyDirectory = builder.Configuration["Hotel:KeyDirectory"]
     ?? Path.Combine(builder.Environment.ContentRootPath, ".hotel-keys");
@@ -91,9 +96,15 @@ app.MapPost("/api/bookings", async (
     CancellationToken cancellationToken) =>
 {
     if (request.GuestId == Guid.Empty || request.Comment?.Length > 500)
+    {
         return HotelEndpoints.Error(BookingErrorCodes.InvalidRequest);
+    }
+
     if (store.GetGuest(request.GuestId) is null)
+    {
         return HotelEndpoints.Error("GUEST_NOT_FOUND");
+    }
+
     using var transaction = store.Begin();
     var result = await bookings.CreateAsync(request, cancellationToken);
     if (result.Success)

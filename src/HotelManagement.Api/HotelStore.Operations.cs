@@ -53,10 +53,15 @@ internal sealed partial class HotelStore
         {
             var today = DateOnly.FromDateTime(DateTime.Today);
             if (today < booking.CheckInDate || today >= booking.CheckOutDate)
+            {
                 return (null, BookingErrorCodes.InvalidStatus);
+            }
+
             if (Query("SELECT 1 FROM bookings WHERE room_id=@room AND status='CheckedIn'",
                 row => 1, ("@room", booking.RoomId)).Count > 0)
+            {
                 return (null, "ROOM_NOT_AVAILABLE");
+            }
         }
         Execute("""
             UPDATE bookings SET status=@status, updated_at=clock_timestamp(),
@@ -144,16 +149,27 @@ internal sealed partial class HotelStore
 
     public IResult ModifyService(Guid id, Guid item, int? quantity)
     {
-        if (quantity is <= 0) return HotelEndpoints.Error(ServiceErrorCodes.InvalidQuantity);
+        if (quantity is <= 0)
+        {
+            return HotelEndpoints.Error(ServiceErrorCodes.InvalidQuantity);
+        }
+
         using var transaction = Begin();
         LockBooking(id);
         if (Find(id)?.Status is not (BookingStatuses.Created or BookingStatuses.CheckedIn))
+        {
             return HotelEndpoints.Error(BookingErrorCodes.InvalidStatus);
+        }
+
         string sql = quantity.HasValue ? "UPDATE booking_services SET quantity=@quantity" : "DELETE FROM booking_services";
         int count = Execute(sql + " WHERE booking_id=@id AND id=@item AND service_date>@now",
             ("@id", id), ("@item", item), ("@now", DateTime.SpecifyKind(DateTime.Now, DateTimeKind.Unspecified)),
             ("@quantity", quantity ?? 0));
-        if (count == 0) return HotelEndpoints.Error(ServiceErrorCodes.InvalidServiceDate);
+        if (count == 0)
+        {
+            return HotelEndpoints.Error(ServiceErrorCodes.InvalidServiceDate);
+        }
+
         TouchBooking(id);
         transaction.Commit();
         return Results.Ok(new { success = true });
