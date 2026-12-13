@@ -60,7 +60,7 @@ async function refresh() {
   for(const booking of bookings) {
     const path='/guest-api/bookings/'+booking.id;
     const card=node('article'); card.className='card';
-    card.append(node('h3','Номер '+(rooms.find(r=>r.id===booking.roomId)?.number ?? booking.roomNumber ?? 'в архиве')),
+    card.append(node('h3','Номер '+(booking.roomNumber ?? rooms.find(r=>r.id===booking.roomId)?.number ?? 'в архиве')),
       node('p',booking.checkInDate+' — '+booking.checkOutDate+' · '+totals(booking)),
       node('p',statuses[booking.status]));
     for(const ordered of await api(path+'/services')) card.append(serviceLine(ordered, booking, path+'/services',api,refresh, message => get('message').textContent=message));

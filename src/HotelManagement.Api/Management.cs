@@ -117,6 +117,12 @@ internal sealed partial class HotelStore
                 return Results.NotFound();
             }
 
+            if (current.Number != number && Query("SELECT 1 FROM reservations WHERE room_id=@id LIMIT 1",
+                row => 1, ("@id", id)).Count > 0)
+            {
+                return Results.Conflict(new { errorCode = "ACTIVE_NUMBER" });
+            }
+
             if (room.Revision != current.Revision)
             {
                 return Results.Conflict(new { errorCode = "STALE_ROOM" });

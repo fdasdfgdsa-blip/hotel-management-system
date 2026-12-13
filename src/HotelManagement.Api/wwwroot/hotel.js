@@ -8,6 +8,7 @@ const errors = {
   STALE_ROOM: 'Карточка изменилась. Снова нажмите «Изменить» и проверьте данные.',
   DUPLICATE_CATEGORY: 'Категория с таким названием уже существует.',
   DUPLICATE_ROOM: 'Такой номер уже есть в каталоге или архиве.',
+  ACTIVE_NUMBER: 'Номер нельзя переименовать до завершения активных броней.',
   ACTIVE_BOOKING: 'Для архива сначала завершите активные брони.',
   INVALID_REQUEST: 'Проверьте заполнение полей.',
   INVALID_BOOKING_PERIOD: 'Заезд с сегодняшнего дня, выезд позже заезда.',
@@ -237,7 +238,7 @@ function renderBookings() {
     const path = '/bookings/' + booking.id;
     const card = element('article', undefined, 'card');
     const actions = element('div', undefined, 'actions');
-    card.append(element('h3', (guests.get(booking.guestId) ?? 'Гость') + ' — номер ' + (rooms.get(booking.roomId) ?? '')),
+    card.append(element('h3', (guests.get(booking.guestId) ?? 'Гость') + ' — номер ' + (booking.roomNumber ?? rooms.get(booking.roomId) ?? '')),
       element('p', day.format(new Date(booking.checkInDate)) + ' — ' + day.format(new Date(booking.checkOutDate))),
       element('p', (statuses[booking.status] ?? booking.status) + ' · ' + totals(booking), 'muted'));
     const transition = (label, route, message) => action(label, async () => {

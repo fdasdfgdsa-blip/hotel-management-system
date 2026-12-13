@@ -61,9 +61,6 @@ internal sealed partial class HotelStore : IBookingStore, IRoomStore, IGuestStor
 
     public void LockRate(Guid roomId) => LockRoom(roomId);
 
-    public string? RoomNumber(Guid id) =>
-        Query("SELECT number FROM rooms WHERE id=@id", row => row.GetString(0), ("@id", id)).SingleOrDefault();
-
     public bool IsFree(Guid roomId, DateOnly date) =>
         Query("""
             SELECT 1 FROM reservations
@@ -98,7 +95,8 @@ internal sealed partial class HotelStore : IBookingStore, IRoomStore, IGuestStor
     public void Add(HotelBooking booking)
     {
         Execute("""
-            INSERT INTO bookings VALUES (@id, @guest, @room, @arrival, @departure, @total, @comment, @status)
+            INSERT INTO bookings (id,guest_id,room_id,arrival,departure,total,comment,status,room_number)
+            SELECT @id, @guest, @room, @arrival, @departure, @total, @comment, @status, number FROM rooms WHERE id=@room
             """, ("@id", booking.Id), ("@guest", booking.GuestId), ("@room", booking.RoomId),
             ("@arrival", booking.CheckInDate), ("@departure", booking.CheckOutDate), ("@total", booking.TotalPrice),
             ("@comment", booking.Comment), ("@status", booking.Status));
@@ -113,7 +111,7 @@ internal sealed partial class HotelStore : IBookingStore, IRoomStore, IGuestStor
         Query(BookingSelect + " WHERE id = @id", ReadBooking, ("@id", id)).SingleOrDefault();
 
     private const string BookingSelect =
-        "SELECT id, guest_id, room_id, arrival, departure, total, comment, status, created_at, updated_at, arrived_at, departed_at, (SELECT COALESCE(sum(price*quantity),0) FROM billable_services WHERE booking_id=bookings.id) FROM bookings";
+        "SELECT id, guest_id, room_id, arrival, departure, total, comment, status, created_at, updated_at, arrived_at, departed_at, (SELECT COALESCE(sum(price*quantity),0) FROM billable_services WHERE booking_id=bookings.id), room_number FROM bookings";
 
     private static Room ReadRoom(NpgsqlDataReader row) => new()
     {
@@ -140,6 +138,7 @@ internal sealed partial class HotelStore : IBookingStore, IRoomStore, IGuestStor
         UpdatedAt = row.IsDBNull(9) ? null : row.GetDateTime(9),
         ArrivedAt = row.IsDBNull(10) ? null : row.GetDateTime(10),
         ServicesTotal = row.GetDecimal(12),
+        RoomNumber = row.IsDBNull(13) ? null : row.GetString(13),
         DepartedAt = row.IsDBNull(11) ? null : row.GetDateTime(11)
     };
 
