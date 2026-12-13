@@ -14,7 +14,7 @@ public class BookingServiceTests
         var store = new InMemoryBookingStore();
         var service = CreateService(store, ReserveRoomResult.Ok());
         var request = new CreateBookingRequest(
-            Guid.NewGuid(), RoomId, new DateOnly(2026, 11, 1), new DateOnly(2026, 11, 4), null);
+            Guid.NewGuid(), RoomId, DateOnly.FromDateTime(DateTime.Today).AddDays(1), DateOnly.FromDateTime(DateTime.Today).AddDays(4), null);
 
         var result = await service.CreateAsync(request, CancellationToken.None);
 
@@ -29,7 +29,7 @@ public class BookingServiceTests
         var store = new InMemoryBookingStore();
         var service = CreateService(store, ReserveRoomResult.Fail(RoomErrorCodes.RoomNotAvailable));
         var request = new CreateBookingRequest(
-            Guid.NewGuid(), RoomId, new DateOnly(2026, 11, 1), new DateOnly(2026, 11, 4), null);
+            Guid.NewGuid(), RoomId, DateOnly.FromDateTime(DateTime.Today).AddDays(1), DateOnly.FromDateTime(DateTime.Today).AddDays(4), null);
 
         var result = await service.CreateAsync(request, CancellationToken.None);
 
@@ -44,7 +44,7 @@ public class BookingServiceTests
         var store = new InMemoryBookingStore();
         var service = CreateService(store, ReserveRoomResult.Ok());
         var request = new CreateBookingRequest(
-            Guid.NewGuid(), Guid.Empty, new DateOnly(2026, 11, 1), new DateOnly(2026, 11, 4), null);
+            Guid.NewGuid(), Guid.Empty, DateOnly.FromDateTime(DateTime.Today).AddDays(1), DateOnly.FromDateTime(DateTime.Today).AddDays(4), null);
 
         var result = await service.CreateAsync(request, CancellationToken.None);
 

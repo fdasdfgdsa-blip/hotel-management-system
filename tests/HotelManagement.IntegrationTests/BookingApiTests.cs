@@ -57,8 +57,8 @@ public class BookingApiTests : IClassFixture<HotelApiFactory>
         var request = new CreateBookingRequest(
             Guid.NewGuid(),
             Guid.Parse("11111111-1111-1111-1111-111111111101"),
-            new DateOnly(2027, 1, 10),
-            new DateOnly(2027, 1, 12),
+            DateOnly.FromDateTime(DateTime.Today).AddDays(0),
+            DateOnly.FromDateTime(DateTime.Today).AddDays(2),
             null);
 
         var first = await _client.PostAsJsonAsync("/api/bookings", request);
@@ -77,7 +77,7 @@ public class BookingApiTests : IClassFixture<HotelApiFactory>
     public async Task PostBooking_UnknownRoom_ReturnsNotFound()
     {
         var request = new CreateBookingRequest(
-            Guid.NewGuid(), Guid.NewGuid(), new DateOnly(2027, 1, 10), new DateOnly(2027, 1, 12), null);
+            Guid.NewGuid(), Guid.NewGuid(), DateOnly.FromDateTime(DateTime.Today).AddDays(0), DateOnly.FromDateTime(DateTime.Today).AddDays(2), null);
 
         var response = await _client.PostAsJsonAsync("/api/bookings", request);
 

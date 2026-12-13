@@ -42,7 +42,7 @@ public class BookingService
             return CreateBookingResult.Fail(BookingErrorCodes.InvalidRequest);
         }
 
-        if (request.CheckOutDate <= request.CheckInDate)
+        if (request.CheckInDate < DateOnly.FromDateTime(DateTime.Today) || request.CheckOutDate <= request.CheckInDate)
             return CreateBookingResult.Fail(RoomErrorCodes.InvalidBookingPeriod);
 
         var room = await _roomCatalog.GetByIdAsync(request.RoomId, cancellationToken);

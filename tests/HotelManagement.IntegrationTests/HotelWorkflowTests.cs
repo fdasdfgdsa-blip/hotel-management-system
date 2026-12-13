@@ -20,7 +20,7 @@ public sealed class HotelWorkflowTests
         Assert.NotNull(guest);
 
         var request = new CreateBookingRequest(guest.Id, RoomId,
-            new DateOnly(2028, 1, 10), new DateOnly(2028, 1, 12), null);
+            DateOnly.FromDateTime(DateTime.Today).AddDays(0), DateOnly.FromDateTime(DateTime.Today).AddDays(2), null);
         var response = await client.PostAsJsonAsync("/api/bookings", request);
         Assert.Equal(HttpStatusCode.Created, response.StatusCode);
         var booking = await response.Content.ReadFromJsonAsync<BookingDto>();
@@ -28,7 +28,7 @@ public sealed class HotelWorkflowTests
         Assert.Equal(5000m, booking.TotalPrice);
 
         string path = $"/api/bookings/{booking.Id}";
-        var service = new AddServiceRequest(BreakfastId, 2, new DateTime(2028, 1, 11, 8, 0, 0));
+        var service = new AddServiceRequest(BreakfastId, 2, DateTime.Today.AddDays(1).AddHours(8));
         Assert.Equal(HttpStatusCode.Created, (await client.PostAsJsonAsync($"{path}/services", service)).StatusCode);
         Assert.Equal(HttpStatusCode.Conflict, (await client.PostAsJsonAsync($"{path}/services", service)).StatusCode);
 
@@ -52,7 +52,7 @@ public sealed class HotelWorkflowTests
         using var factory = new HotelApiFactory();
         using var client = factory.CreateClient();
         var request = new CreateBookingRequest(Guid.NewGuid(), RoomId,
-            new DateOnly(2028, 2, 10), new DateOnly(2028, 2, 12), null);
+            DateOnly.FromDateTime(DateTime.Today).AddDays(0), DateOnly.FromDateTime(DateTime.Today).AddDays(2), null);
         var responses = await Task.WhenAll(
             client.PostAsJsonAsync("/api/bookings", request),
             client.PostAsJsonAsync("/api/bookings", request));
@@ -66,7 +66,7 @@ public sealed class HotelWorkflowTests
         using var factory = new HotelApiFactory();
         using var client = factory.CreateClient();
         var request = new CreateBookingRequest(Guid.NewGuid(), RoomId,
-            new DateOnly(2028, 3, 10), new DateOnly(2028, 3, 12), null);
+            DateOnly.FromDateTime(DateTime.Today).AddDays(0), DateOnly.FromDateTime(DateTime.Today).AddDays(2), null);
         string roomPath = $"/api/rooms/{RoomId}/availability";
         Assert.Equal(HttpStatusCode.NoContent,
             (await client.PutAsJsonAsync(roomPath, new { available = false })).StatusCode);

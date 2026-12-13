@@ -41,7 +41,7 @@ public class BookingRoomIntegrationTests
     [Fact]
     public async Task CreateAsync_FreeRoom_CreatesBookingAndReservesRoom()
     {
-        var request = CreateRequest(new DateOnly(2026, 12, 10), new DateOnly(2026, 12, 12));
+        var request = CreateRequest(DateOnly.FromDateTime(DateTime.Today).AddDays(0), DateOnly.FromDateTime(DateTime.Today).AddDays(2));
 
         var result = await _bookingService.CreateAsync(request, CancellationToken.None);
 
@@ -55,11 +55,11 @@ public class BookingRoomIntegrationTests
     public async Task CreateAsync_RoomAlreadyBooked_ReturnsRoomNotAvailable()
     {
         await _bookingService.CreateAsync(
-            CreateRequest(new DateOnly(2026, 12, 10), new DateOnly(2026, 12, 12)),
+            CreateRequest(DateOnly.FromDateTime(DateTime.Today).AddDays(0), DateOnly.FromDateTime(DateTime.Today).AddDays(2)),
             CancellationToken.None);
 
         var result = await _bookingService.CreateAsync(
-            CreateRequest(new DateOnly(2026, 12, 11), new DateOnly(2026, 12, 13)),
+            CreateRequest(DateOnly.FromDateTime(DateTime.Today).AddDays(1), DateOnly.FromDateTime(DateTime.Today).AddDays(3)),
             CancellationToken.None);
 
         Assert.False(result.Success);
@@ -70,7 +70,7 @@ public class BookingRoomIntegrationTests
     [Fact]
     public async Task CreateAsync_SameCheckInAndCheckOut_ReturnsInvalidBookingPeriod()
     {
-        var request = CreateRequest(new DateOnly(2026, 12, 10), new DateOnly(2026, 12, 10));
+        var request = CreateRequest(DateOnly.FromDateTime(DateTime.Today).AddDays(0), DateOnly.FromDateTime(DateTime.Today).AddDays(0));
 
         var result = await _bookingService.CreateAsync(request, CancellationToken.None);
 

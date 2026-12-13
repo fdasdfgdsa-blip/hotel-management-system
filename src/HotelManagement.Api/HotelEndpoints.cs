@@ -20,7 +20,7 @@ internal static class HotelEndpoints
             Guid id, DateOnly checkInDate, DateOnly checkOutDate, IRoomCatalogService catalog,
             HotelStore store, CancellationToken cancellationToken) =>
         {
-            if (checkOutDate <= checkInDate)
+            if (checkInDate < DateOnly.FromDateTime(DateTime.Today) || checkOutDate <= checkInDate)
             {
                 return Error(RoomErrorCodes.InvalidBookingPeriod);
             }

@@ -31,7 +31,7 @@ public class RoomReservationServiceTests
     [Fact]
     public async Task ReserveAsync_FreeRoom_ReturnsSuccess()
     {
-        var request = CreateRequest(RoomId, new DateOnly(2026, 11, 1), new DateOnly(2026, 11, 5));
+        var request = CreateRequest(RoomId, DateOnly.FromDateTime(DateTime.Today).AddDays(1), DateOnly.FromDateTime(DateTime.Today).AddDays(5));
 
         var result = await _service.ReserveAsync(request, CancellationToken.None);
 
@@ -43,11 +43,11 @@ public class RoomReservationServiceTests
     public async Task ReserveAsync_OverlappingPeriod_ReturnsRoomNotAvailable()
     {
         await _service.ReserveAsync(
-            CreateRequest(RoomId, new DateOnly(2026, 11, 1), new DateOnly(2026, 11, 5)),
+            CreateRequest(RoomId, DateOnly.FromDateTime(DateTime.Today).AddDays(1), DateOnly.FromDateTime(DateTime.Today).AddDays(5)),
             CancellationToken.None);
 
         var result = await _service.ReserveAsync(
-            CreateRequest(RoomId, new DateOnly(2026, 11, 3), new DateOnly(2026, 11, 7)),
+            CreateRequest(RoomId, DateOnly.FromDateTime(DateTime.Today).AddDays(3), DateOnly.FromDateTime(DateTime.Today).AddDays(7)),
             CancellationToken.None);
 
         Assert.False(result.Success);
@@ -57,7 +57,7 @@ public class RoomReservationServiceTests
     [Fact]
     public async Task ReserveAsync_CheckOutBeforeCheckIn_ReturnsInvalidBookingPeriod()
     {
-        var request = CreateRequest(RoomId, new DateOnly(2026, 11, 5), new DateOnly(2026, 11, 1));
+        var request = CreateRequest(RoomId, DateOnly.FromDateTime(DateTime.Today).AddDays(5), DateOnly.FromDateTime(DateTime.Today).AddDays(1));
 
         var result = await _service.ReserveAsync(request, CancellationToken.None);
 
@@ -68,7 +68,7 @@ public class RoomReservationServiceTests
     [Fact]
     public async Task ReserveAsync_SameCheckInAndCheckOut_ReturnsInvalidBookingPeriod()
     {
-        var request = CreateRequest(RoomId, new DateOnly(2026, 11, 5), new DateOnly(2026, 11, 5));
+        var request = CreateRequest(RoomId, DateOnly.FromDateTime(DateTime.Today).AddDays(5), DateOnly.FromDateTime(DateTime.Today).AddDays(5));
 
         var result = await _service.ReserveAsync(request, CancellationToken.None);
 
@@ -80,11 +80,11 @@ public class RoomReservationServiceTests
     public async Task ReserveAsync_CheckInOnPreviousCheckOutDay_ReturnsSuccess()
     {
         await _service.ReserveAsync(
-            CreateRequest(RoomId, new DateOnly(2026, 11, 1), new DateOnly(2026, 11, 5)),
+            CreateRequest(RoomId, DateOnly.FromDateTime(DateTime.Today).AddDays(1), DateOnly.FromDateTime(DateTime.Today).AddDays(5)),
             CancellationToken.None);
 
         var result = await _service.ReserveAsync(
-            CreateRequest(RoomId, new DateOnly(2026, 11, 5), new DateOnly(2026, 11, 7)),
+            CreateRequest(RoomId, DateOnly.FromDateTime(DateTime.Today).AddDays(5), DateOnly.FromDateTime(DateTime.Today).AddDays(7)),
             CancellationToken.None);
 
         Assert.True(result.Success);
@@ -93,7 +93,7 @@ public class RoomReservationServiceTests
     [Fact]
     public async Task ReserveAsync_UnknownRoom_ReturnsRoomNotFound()
     {
-        var request = CreateRequest(Guid.NewGuid(), new DateOnly(2026, 11, 1), new DateOnly(2026, 11, 5));
+        var request = CreateRequest(Guid.NewGuid(), DateOnly.FromDateTime(DateTime.Today).AddDays(1), DateOnly.FromDateTime(DateTime.Today).AddDays(5));
 
         var result = await _service.ReserveAsync(request, CancellationToken.None);
 
