@@ -40,3 +40,7 @@ BEGIN
   ALTER TABLE booking_services ADD CONSTRAINT ordered_price CHECK(price > 0) NOT VALID;
  END IF;
 END $$;
+
+ALTER TABLE bookings ADD COLUMN IF NOT EXISTS arrived_at timestamptz,
+ ADD COLUMN IF NOT EXISTS departed_at timestamptz;
+CREATE INDEX IF NOT EXISTS occupied_rooms ON bookings(room_id) WHERE status='CheckedIn';

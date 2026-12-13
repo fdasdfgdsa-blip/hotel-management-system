@@ -9,8 +9,9 @@ internal sealed partial class HotelStore
         Query("""
             SELECT 1 FROM reservations
             WHERE room_id = @id AND arrival < @departure AND @arrival < departure
+            UNION ALL SELECT 1 FROM bookings WHERE room_id=@id AND status='CheckedIn' AND departure<=@today
             UNION ALL SELECT 1 FROM blocked_rooms WHERE room_id = @id LIMIT 1
-            """, row => row.GetInt32(0), ("@id", id), ("@arrival", arrival), ("@departure", departure)).Count == 0;
+            """, row => row.GetInt32(0), ("@today", DateOnly.FromDateTime(DateTime.Today)), ("@id", id), ("@arrival", arrival), ("@departure", departure)).Count == 0;
 
     public void SetRoomBlocked(Guid id, bool blocked)
     {
@@ -47,7 +48,22 @@ internal sealed partial class HotelStore
             return (null, BookingErrorCodes.InvalidStatus);
         }
 
-        Execute("UPDATE bookings SET status = @status WHERE id = @id", ("@status", next), ("@id", id));
+        LockRoom(booking.RoomId);
+        if (next == BookingStatuses.CheckedIn)
+        {
+            var today = DateOnly.FromDateTime(DateTime.Today);
+            if (today < booking.CheckInDate || today >= booking.CheckOutDate)
+                return (null, BookingErrorCodes.InvalidStatus);
+            if (Query("SELECT 1 FROM bookings WHERE room_id=@room AND status='CheckedIn'",
+                row => 1, ("@room", booking.RoomId)).Count > 0)
+                return (null, "ROOM_NOT_AVAILABLE");
+        }
+        Execute("""
+            UPDATE bookings SET status=@status,
+              arrived_at=CASE WHEN @status='CheckedIn' THEN now() ELSE arrived_at END,
+              departed_at=CASE WHEN @status='CheckedOut' THEN now() ELSE departed_at END
+            WHERE id=@id
+            """, ("@status", next), ("@id", id));
         if (next is BookingStatuses.Cancelled or BookingStatuses.CheckedOut)
         {
             Execute("DELETE FROM reservations WHERE booking_id = @id", ("@id", id));

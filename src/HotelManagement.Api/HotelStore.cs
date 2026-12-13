@@ -62,8 +62,9 @@ internal sealed partial class HotelStore : IBookingStore, IRoomStore, IGuestStor
         Query("""
             SELECT 1 FROM reservations
             WHERE room_id = @id AND arrival <= @date AND @date < departure
+            UNION ALL SELECT 1 FROM bookings WHERE room_id=@id AND status='CheckedIn' AND departure<=@today
             UNION ALL SELECT 1 FROM blocked_rooms WHERE room_id = @id LIMIT 1
-            """, row => row.GetInt32(0), ("@id", roomId), ("@date", date)).Count == 0;
+            """, row => row.GetInt32(0), ("@today", DateOnly.FromDateTime(DateTime.Today)), ("@id", roomId), ("@date", date)).Count == 0;
 
     public bool TryAddReservation(RoomReservation reservation)
     {
@@ -71,12 +72,13 @@ internal sealed partial class HotelStore : IBookingStore, IRoomStore, IGuestStor
         return Execute("""
             INSERT INTO reservations (booking_id, room_id, arrival, departure)
             SELECT @booking, @room, @arrival, @departure
-            WHERE NOT EXISTS (SELECT 1 FROM blocked_rooms WHERE room_id = @room)
+            WHERE NOT EXISTS (SELECT 1 FROM bookings WHERE room_id=@room AND status='CheckedIn' AND departure<=@today)
+              AND NOT EXISTS (SELECT 1 FROM blocked_rooms WHERE room_id = @room)
               AND NOT EXISTS (
                 SELECT 1 FROM reservations
                 WHERE room_id = @room AND arrival < @departure AND @arrival < departure
             )
-            """, ("@booking", reservation.BookingId), ("@room", reservation.RoomId),
+            """, ("@booking", reservation.BookingId), ("@today", DateOnly.FromDateTime(DateTime.Today)), ("@room", reservation.RoomId),
             ("@arrival", reservation.CheckInDate), ("@departure", reservation.CheckOutDate)) == 1;
     }
 
