@@ -1,4 +1,4 @@
-import { totals, serviceLine } from '/charges.js';
+import { totals, serviceLine, hotelTime, prepareServiceDate } from '/charges.js';
 const byId = id => document.getElementById(id);
 const sections = ['rooms', 'bookings', 'guests', 'services'];
 const money = new Intl.NumberFormat('ru-RU', { style: 'currency', currency: 'RUB', maximumFractionDigits: 2 });
@@ -100,10 +100,7 @@ function showPage() {
 }
 
 function inputDate(offset) {
-  const date = new Date();
-  date.setDate(date.getDate() + offset);
-  const month = String(date.getMonth() + 1).padStart(2, '0');
-  return date.getFullYear() + '-' + month + '-' + String(date.getDate()).padStart(2, '0');
+  return hotelTime(offset * 1440).slice(0, 10);
 }
 
 const roomForm = byId('room-form');
@@ -295,10 +292,11 @@ async function renderOrderedServices(booking) {
 async function openServices(booking) {
   state.activeBooking = booking;
   const form = byId('service-form');
-  const active = ['Created', 'CheckedIn'].includes(booking.status);
-  for (const field of form.querySelectorAll('label, button[type="submit"], button:not([type])')) field.hidden = !active;
   form.reset();
-  form.elements.serviceDate.value = booking.checkInDate + 'T09:00';
+  const active = ['Created', 'CheckedIn'].includes(booking.status) &&
+    prepareServiceDate(form.elements.serviceDate, booking);
+  for (const field of form.querySelectorAll('label, button[type="submit"], button:not([type])')) field.hidden = !active;
+  form.elements.serviceDate.title = 'Время гостиницы (Москва)';
   notice('', false, form.querySelector('.form-error'));
   await renderOrderedServices(booking);
   serviceDialog.showModal();

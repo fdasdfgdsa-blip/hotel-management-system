@@ -1,4 +1,4 @@
-import { totals, serviceLine } from '/charges.js';
+import { totals, serviceLine, prepareServiceDate } from '/charges.js';
 const get = id => document.getElementById(id);
 const errors = {
   INVALID_QUANTITY: 'Введите целое количество от 1 до 100.',
@@ -91,7 +91,7 @@ async function refresh() {
       const row=node('div'); row.className='fields';
       const select=node('select'); select.setAttribute('aria-label','Услуга');
       services.forEach(s=>select.add(new Option(s.name+' · '+s.price+' ₽',s.id)));
-      const date=node('input'); date.type='datetime-local'; date.value=booking.checkInDate+'T09:00'; date.setAttribute('aria-label','Дата услуги');
+      const date=node('input'); date.type='datetime-local'; date.title='Время гостиницы (Москва)'; date.setAttribute('aria-label','Дата услуги');
       const quantity = node('input');
       quantity.type = 'number';
       quantity.min = '1';
@@ -103,7 +103,8 @@ async function refresh() {
         if (!quantity.checkValidity()) throw new Error(errors.INVALID_QUANTITY);
         await api(path+'/services','POST',{serviceId:select.value,serviceDate:date.value,quantity:Number(quantity.value)}); await refresh();
       }));
-      card.append(row);
+      if (prepareServiceDate(date, booking)) card.append(row);
+      else card.append(node('p','Время заказа услуг истекло.'));
     }
     if(booking.status==='Created') card.append(button('Отменить бронь',async()=>{
       await api(path+'/cancel','POST'); await refresh(); get('rooms').replaceChildren();

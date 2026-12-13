@@ -8,9 +8,9 @@ export function totals(booking) {
 export function serviceLine(service, booking, path, send, reload, report) {
   const line = document.createElement('li');
   line.textContent = service.name + ' × ' + service.quantity + ' · ' +
-    new Date(service.serviceDate).toLocaleString('ru-RU') + ' · ' +
+    new Date(service.serviceDate + '+03:00').toLocaleString('ru-RU', { timeZone: 'Europe/Moscow' }) + ' · ' +
     (service.price * service.quantity).toFixed(2) + ' ₽ ';
-  if (!['Created','CheckedIn'].includes(booking.status) || new Date(service.serviceDate) <= new Date()) return line;
+  if (!['Created','CheckedIn'].includes(booking.status) || service.serviceDate.slice(0, 16) <= hotelTime()) return line;
   for (const method of ['PUT','DELETE']) {
     const button = document.createElement('button');
     button.type = 'button';
@@ -35,4 +35,19 @@ export function serviceLine(service, booking, path, send, reload, report) {
     line.append(button);
   }
   return line;
+}
+
+// Время гостиницы в Москве, UTC+3. Поля datetime-local не содержат смещения.
+export function hotelTime(minutes = 0) {
+  return new Date(Date.now() + (180 + minutes) * 60000).toISOString().slice(0, 16);
+}
+
+export function prepareServiceDate(input, booking) {
+  const opening = booking.checkInDate + 'T00:00';
+  const breakfast = booking.checkInDate + 'T09:00';
+  const next = hotelTime(1);
+  input.min = next > opening ? next : opening;
+  input.max = new Date(Date.parse(booking.checkOutDate + 'T00:00Z') - 60000).toISOString().slice(0, 16);
+  input.value = breakfast >= input.min ? breakfast : input.min;
+  return input.min <= input.max;
 }
