@@ -103,3 +103,7 @@ DTO: `RoomDto`, `ReserveRoomRequest`, `ReserveRoomResult`,
 | PUT, DELETE /api/bookings/{id}/services/{item} | Количество или отмена. Те же действия у владельца с префиксом /guest-api. |
 
 К операциям управления нужен Basic. Бронь с неизвестным гостем получает 404 GUEST_NOT_FOUND. В ответе брони totalPrice — проживание, servicesTotal — услуги, grandTotal — итог. createdAt, updatedAt, arrivedAt, departedAt могут быть пустыми. Поле comment доступно администратору. [Правила проживания](protocol-room-reservation.md).
+
+## Итоги в v1.1.1
+
+Для обоих кабинетов GET списка услуг возвращает позиции, входящие в servicesTotal. При Cancelled это пустой список и нулевая стоимость услуг. При CheckedOut исключены позиции позже departedAt. Поле grandTotal всегда равно totalPrice + servicesTotal. При отмене это справочная сумма, а не требование оплаты. Изменять услуги закрытой брони нельзя (409).
