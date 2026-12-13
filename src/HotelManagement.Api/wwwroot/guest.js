@@ -36,14 +36,27 @@ function button(label, action) {
   item.addEventListener('click',handle(item,action));
   return item;
 }
+let searchId = 0;
 async function search() {
+  const request = ++searchId;
   const checkInDate=get('book').arrival.value, checkOutDate=get('book').departure.value;
   const list=get('rooms');
   list.replaceChildren();
   if (!checkInDate || !checkOutDate || checkInDate >= checkOutDate) throw new Error('Выезд должен быть позже заезда.');
-  for(const room of rooms) {
+  const catalog = await api('/api/rooms');
+  if (request !== searchId) return;
+  rooms = catalog;
+  for(const room of catalog) {
     const query=new URLSearchParams({checkInDate,checkOutDate});
-    if (!(await api('/api/rooms/'+room.id+'/availability?'+query)).available) continue;
+    let available;
+    try {
+      ({available} = await api('/api/rooms/'+room.id+'/availability?'+query));
+    } catch (error) {
+      if (error.code === 'ROOM_NOT_FOUND') continue;
+      throw error;
+    }
+    if (request !== searchId) return;
+    if (!available) continue;
     const card=node('article'); card.className='card';
     card.append(node('h3','Номер '+room.number),node('p',room.categoryName+' · '+room.pricePerNight+' ₽ за ночь'));
     card.append(button('Забронировать',async () => {
@@ -58,7 +71,7 @@ async function search() {
     }));
     list.append(card);
   }
-  if(!list.children.length) list.append(node('p','На выбранные даты свободных номеров нет.'));
+  if(request === searchId && !list.children.length) list.append(node('p','На выбранные даты свободных номеров нет.'));
 }
 async function refresh() {
   ({guest}=await api('/guest-api/me'));
@@ -100,7 +113,7 @@ register.onsubmit=handle(register.querySelector('button'),async()=>{
   await api('/guest-api/register','POST',{name:register.elements.name.value}); await refresh();
 });
 book.onsubmit=handle(book.querySelector('button'),search);
-book.oninput=()=>get('rooms').replaceChildren();
+book.oninput=()=>{ ++searchId; get('rooms').replaceChildren(); };
 try {
   [rooms,services]=await Promise.all([api('/api/rooms'),api('/api/services')]);
   await refresh();
