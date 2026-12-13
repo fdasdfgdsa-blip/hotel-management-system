@@ -327,9 +327,15 @@ byId('availability-form').oninput = () => {
   notice('Даты изменены. Проверьте доступность заново.');
 };
 onSubmit(byId('availability-form'), async data => {
-  if (data.checkOutDate <= data.checkInDate) throw new Error(errors.INVALID_BOOKING_PERIOD);
+  if (data.checkInDate < inputDate(0) || data.checkOutDate <= data.checkInDate)
+    throw new Error(errors.INVALID_BOOKING_PERIOD);
   state.period = data;
-  await renderRooms();
+  try {
+    await renderRooms();
+  } catch (error) {
+    if (state.period === data) state.period = null;
+    throw error;
+  }
 });
 onSubmit(byId('guest-form'), async data => {
   const guest = await api('/guests', 'POST', data);
