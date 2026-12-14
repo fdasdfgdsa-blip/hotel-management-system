@@ -77,3 +77,15 @@ BEGIN
   ALTER TABLE booking_services ADD CONSTRAINT quantity_limit CHECK (quantity <= 100) NOT VALID;
  END IF;
 END $$;
+
+CREATE TABLE IF NOT EXISTS guest_accounts (
+    guest_id UUID PRIMARY KEY REFERENCES guests(id),
+    email TEXT NOT NULL UNIQUE,
+    password_hash TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS guest_sessions (
+    token_hash TEXT PRIMARY KEY,
+    guest_id UUID NOT NULL REFERENCES guest_accounts(guest_id),
+    expires_at TIMESTAMPTZ NOT NULL
+);
+CREATE INDEX IF NOT EXISTS ix_guest_sessions_expiry ON guest_sessions(expires_at);

@@ -75,7 +75,7 @@ public sealed class ReviewTests : IDisposable
     {
         var path = (await Book()).Headers.Location!.ToString().Replace("/api/", "/guest-api/");
         client.DefaultRequestHeaders.Authorization = null;
-        (await client.PostAsJsonAsync("/guest-api/register", new { name = "Другой" })).EnsureSuccessStatusCode();
+        (await client.PostAsJsonAsync("/guest-api/register", new { name = "Другой", email = "test@example.org", password = "test-guest" })).EnsureSuccessStatusCode();
         Assert.Empty((await client.GetFromJsonAsync<BookingDto[]>("/guest-api/bookings"))!);
         Assert.Equal(HttpStatusCode.NotFound, (await client.GetAsync(path + "/services")).StatusCode);
         Assert.Equal(HttpStatusCode.NotFound, (await client.PostAsync(path + "/cancel", null)).StatusCode);
@@ -175,7 +175,7 @@ public sealed class ReviewTests : IDisposable
         var old = await LoadRoom();
         (await client.PutAsJsonAsync($"/api/manage/rooms/{Room}", old with { PricePerNight = 3900 })).EnsureSuccessStatusCode();
         client.DefaultRequestHeaders.Authorization = null;
-        (await client.PostAsJsonAsync("/guest-api/register", new { name = "Анна" })).EnsureSuccessStatusCode();
+        (await client.PostAsJsonAsync("/guest-api/register", new { name = "Анна", email = "test@example.org", password = "test-guest" })).EnsureSuccessStatusCode();
         const string url = "/guest-api/bookings";
         var request = new { roomId = Room, checkInDate = Today, checkOutDate = Today.AddDays(3), roomRevision = old.Revision };
         Assert.Equal(HttpStatusCode.Conflict, (await client.PostAsJsonAsync(url, request)).StatusCode);

@@ -1,3 +1,4 @@
+using System.Threading.RateLimiting;
 using HotelManagement.Api;
 using HotelManagement.Booking;
 using HotelManagement.Contracts;
@@ -47,12 +48,22 @@ builder.Services.AddScoped<BookingServiceCatalog>();
 // ExceptionHandlerMiddleware отключена в appsettings.json.
 builder.Services.Configure<RouteHandlerOptions>(options => options.ThrowOnBadRequest = true);
 
+builder.Services.AddRateLimiter(options =>
+{
+    options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
+    options.AddPolicy("accounts", context => RateLimitPartition.GetFixedWindowLimiter(
+        context.Connection.RemoteIpAddress?.ToString() ?? "local",
+        _ => new FixedWindowRateLimiterOptions { PermitLimit = 20, Window = TimeSpan.FromMinutes(1) }));
+});
+
 var app = builder.Build();
 using (var scope = app.Services.CreateScope())
 {
     scope.ServiceProvider.GetRequiredService<HotelStore>().Initialize(SeedData.Rooms);
 }
 
+app.UseRouting();
+app.UseRateLimiter();
 app.UseHotelAccess();
 app.UseDefaultFiles();
 app.UseStaticFiles();
