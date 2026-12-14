@@ -1,0 +1,6 @@
+services:
+  hotel:
+    environment:
+      Hotel__LanAddress: "${HOTEL_LAN_IP:?Set HOTEL_LAN_IP to the private IPv4 address of the PC}"
+    ports:
+      - "${HOTEL_LAN_IP:?Set HOTEL_LAN_IP}:8443:8443"
