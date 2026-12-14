@@ -42,3 +42,35 @@ test('Вход из другого браузера и выход на перв�
   await first.locator('#login').waitFor();
   assert.equal(await first.locator('#mine article').count(),0);
 });
+
+test('Администратор возвращает номер из архива без потери тарифа', async t => {
+  const port = process.env.HOTEL_TEST_PORT;
+  assert.ok(port && process.env.HOTEL_ADMIN_PASSWORD);
+  const browser = await chromium.launch({channel:'msedge'});
+  t.after(() => browser.close());
+  const page = await browser.newPage({
+    httpCredentials:{username:'admin',password:process.env.HOTEL_ADMIN_PASSWORD}
+  });
+  page.setDefaultTimeout(6000);
+  await page.goto('http://127.0.0.1:'+port+'/admin/');
+  await page.waitForSelector('#room-list article');
+  await page.click('#catalog summary');
+  const number = 'T'+randomUUID().slice(0,8);
+  await page.selectOption('#room-form select',{label:'Люкс'});
+  for (const [field,value] of Object.entries({number,pricePerNight:'3210',floor:'3',capacity:'2'})) {
+    await page.fill('#room-form [name='+field+']',value);
+  }
+  await page.click('#save-room');
+  const row=page.locator('#room-list article').filter({hasText:number});
+  await row.waitFor();
+  const original=await row.innerText();
+  page.once('dialog',dialog=>dialog.accept());
+  await row.getByText('В архив').click();
+  await row.waitFor({state:'detached'});
+  await page.click('#archive summary');
+  const hidden=page.locator('#archive-list article').filter({hasText:number});
+  await hidden.getByText('Восстановить').click();
+  await row.waitFor();
+  assert.equal(await row.innerText(),original);
+  assert.equal(await hidden.count(),0);
+});

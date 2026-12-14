@@ -99,6 +99,31 @@ public sealed class ReviewTests : IDisposable
         Assert.Equal(HttpStatusCode.Conflict, (await client.DeleteAsync($"{url}/{Room}")).StatusCode);
     }
 
+    [Fact]
+    public async Task ArchiveAndRestorePreserveBlockAndPriorBooking()
+    {
+        var path = (await Book()).Headers.Location;
+        (await client.PostAsync($"{path}/cancel", null)).EnsureSuccessStatusCode();
+        string url = $"/api/manage/rooms/{Room}";
+        (await client.PutAsJsonAsync($"/api/rooms/{Room}/availability", new { available = false })).EnsureSuccessStatusCode();
+        (await client.DeleteAsync(url)).EnsureSuccessStatusCode();
+        Assert.Equal(HttpStatusCode.NotFound, (await client.GetAsync($"/api/rooms/{Room}")).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await Book()).StatusCode);
+        (await client.PostAsync($"{url}/restore", null)).EnsureSuccessStatusCode();
+        Assert.Equal(HttpStatusCode.NotFound, (await client.PostAsync($"{url}/restore", null)).StatusCode);
+        Assert.Equal(HttpStatusCode.Conflict, (await Book()).StatusCode);
+        Assert.Equal("101", (await client.GetFromJsonAsync<BookingDto>(path))!.RoomNumber);
+        (await client.PutAsJsonAsync($"/api/rooms/{Room}/availability", new { available = true })).EnsureSuccessStatusCode();
+        (await Book()).EnsureSuccessStatusCode();
+    }
+
+    [Fact]
+    public async Task RestoreRequiresAdministrator()
+    {
+        client.DefaultRequestHeaders.Authorization = null;
+        Assert.Equal(HttpStatusCode.Unauthorized, (await client.PostAsync($"/api/manage/rooms/{Room}/restore", null)).StatusCode);
+    }
+
     private async Task<string> BookWithBreakfast()
     {
         var path = (await Book()).Headers.Location!.ToString();

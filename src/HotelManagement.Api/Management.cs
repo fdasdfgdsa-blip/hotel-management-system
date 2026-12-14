@@ -18,6 +18,7 @@ internal static class Management
         group.MapPut("/categories", (string current, CategoryInput input, HotelStore store) => store.SaveCategory(current, input.Name));
         group.MapPost("/rooms", (RoomInput room, HotelStore store) => store.SaveRoom(null, room));
         group.MapPut("/rooms/{id:guid}", (Guid id, RoomInput room, HotelStore store) => store.SaveRoom(id, room));
+        group.MapPost("/rooms/{id:guid}/restore", (Guid id, HotelStore store) => store.RestoreRoom(id));
         group.MapDelete("/rooms/{id:guid}", (Guid id, HotelStore store) => store.ArchiveRoom(id));
     }
 }
@@ -37,7 +38,7 @@ internal sealed partial class HotelStore
 
     public object RoomStates() => Query("""
         SELECT id, number, archived, EXISTS(SELECT FROM blocked_rooms WHERE room_id=r.id),
-            EXISTS(SELECT FROM bookings WHERE room_id=r.id AND status='CheckedIn')
+            EXISTS(SELECT FROM bookings WHERE room_id=r.id AND status='CheckedIn'), category, floor, capacity, price
         FROM rooms r ORDER BY number
         """, row => new
     {
@@ -45,7 +46,11 @@ internal sealed partial class HotelStore
         number = row.GetString(1),
         archived = row.GetBoolean(2),
         blocked = row.GetBoolean(3),
-        occupied = row.GetBoolean(4)
+        occupied = row.GetBoolean(4),
+        category = row.GetString(5),
+        floor = row.GetInt32(6),
+        capacity = row.GetInt32(7),
+        pricePerNight = row.GetDecimal(8)
     });
 
     public List<string> Categories() => Query("SELECT name FROM categories ORDER BY name", row => row.GetString(0));
@@ -142,6 +147,13 @@ internal sealed partial class HotelStore
         return Results.Ok(new { id });
     }
 
+    public IResult RestoreRoom(Guid id)
+    {
+        // Keep the original id, history and any maintenance block.
+        return Execute("UPDATE rooms SET archived=false, revision=revision+1 WHERE id=@id AND archived",
+            ("@id", id)) == 1 ? Results.NoContent() : Results.NotFound();
+    }
+
     public IResult ArchiveRoom(Guid id)
     {
         using var tx = Begin();
@@ -151,7 +163,7 @@ internal sealed partial class HotelStore
             return Results.Conflict(new { errorCode = "ACTIVE_BOOKING" });
         }
 
-        if (Execute("UPDATE rooms SET archived=true WHERE id=@id", ("@id", id)) == 0)
+        if (Execute("UPDATE rooms SET archived=true, revision=revision+1 WHERE id=@id AND NOT archived", ("@id", id)) == 0)
         {
             return Results.NotFound();
         }

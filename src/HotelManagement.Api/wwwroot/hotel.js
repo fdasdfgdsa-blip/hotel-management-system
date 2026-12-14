@@ -179,6 +179,7 @@ async function renderRooms() {
       await api('/manage/rooms/' + room.id, 'DELETE');
       roomForm.reset();
       await refresh();
+      notice('Номер ' + room.number + ' перенесён в архив.');
     }));
     actions.append(reserve, changeAvailability('Закрыть', false), changeAvailability('Открыть', true));
     card.append(element('h2', 'Номер ' + room.number), element('p', room.categoryName),
@@ -189,6 +190,22 @@ async function renderRooms() {
     return card;
   });
   byId('room-list').replaceChildren(...cards.filter(Boolean));
+  const archived = state.inventory.filter(item => item.archived);
+  byId('archive-count').textContent = archived.length;
+  byId('archive-list').replaceChildren(...archived.map(item => {
+    const card = element('article', undefined, 'card');
+    card.append(element('h3', 'Номер ' + item.number), element('p', item.category),
+      element('p', item.floor + ' этаж, мест: ' + item.capacity + ', ' + money.format(item.pricePerNight) + ' за ночь'),
+      element('p', item.blocked ? 'После восстановления останется закрытым' : 'После восстановления доступен для брони'),
+      action('Восстановить', async () => {
+        await api('/manage/rooms/' + item.id + '/restore', 'POST');
+        await refresh();
+        notice('Номер ' + item.number + ' восстановлен.' + (item.blocked ? ' Нажмите «Открыть» для продажи.' : ''));
+      }));
+    return card;
+  }));
+  if (!archived.length) byId('archive-list').append(element('p', 'Архив пуст.'));
+
 }
 
 const filters = byId('filters');
