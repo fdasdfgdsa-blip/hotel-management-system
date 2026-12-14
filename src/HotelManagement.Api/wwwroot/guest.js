@@ -86,6 +86,7 @@ async function search() {
 }
 async function refresh() {
   const current=await api('/guest-api/me');
+  document.querySelector('nav a[href="/admin/"]').hidden=!current.adminAvailable;
   guest=current.guest;
   legacy=current.legacy;
   get('account').hidden=Boolean(guest);
@@ -161,11 +162,26 @@ for (const form of [register,login]) {
     if (!guest) throw new Error('Для входа разрешите cookie и повторите попытку.');
   });
 }
-get('logout').onclick=handle(get('logout'),async()=>{
-  await api('/guest-api/logout','POST');
-  changes.postMessage('logout');
-  location.reload();
-});
+for (const id of ['logout','logout-all']) {
+  get(id).onclick=handle(get(id),async()=>{
+    if (id==='logout-all' && !confirm('Завершить все сеансы, включая текущий?')) return;
+    await api('/guest-api/'+id,'POST');
+    get('cabinet').hidden=true;
+    changes.postMessage('logout');
+    location.reload();
+  });
+}
+async function checkSession() {
+  if (!guest || document.hidden) return;
+  try {
+    const current=await api('/guest-api/me');
+    if (current.guest?.id!==guest.id) location.reload();
+  } catch {
+    get('message').textContent='Не удалось проверить сеанс. Проверьте подключение.';
+  }
+}
+document.addEventListener('visibilitychange',checkSession);
+setInterval(checkSession,30000);
 book.onsubmit=handle(book.querySelector('button'),search);
 book.oninput=()=>{ ++searchId; get('rooms').replaceChildren(); };
 try {

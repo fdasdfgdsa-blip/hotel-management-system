@@ -16,13 +16,15 @@ if (string.IsNullOrWhiteSpace(builder.Configuration.GetConnectionString("Hotel")
     throw new InvalidOperationException("Задайте ConnectionStrings__Hotel для PostgreSQL.");
 }
 
-if (string.IsNullOrWhiteSpace(builder.Configuration["Hotel:AdminPassword"]))
+if (string.IsNullOrWhiteSpace(builder.Configuration["Hotel:AdminPassword"]) ||
+    builder.Configuration["Hotel:AdminPassword"] == "replace_with_local_admin_password")
 {
     throw new InvalidOperationException("Задайте пароль администратора Hotel__AdminPassword.");
 }
 
 string keyDirectory = builder.Configuration["Hotel:KeyDirectory"]
     ?? Path.Combine(builder.Environment.ContentRootPath, ".hotel-keys");
+LanAccess.Configure(builder, keyDirectory);
 builder.Services.AddDataProtection()
     .SetApplicationName("HotelManagement")
     .PersistKeysToFileSystem(new DirectoryInfo(keyDirectory));
@@ -81,10 +83,9 @@ app.UseExceptionHandler(errorApp => errorApp.Run(async context =>
     if (exception is BadHttpRequestException badRequest)
     {
         logger.LogWarning(
-            "Bad request {Method} {Path}: {Reason}",
+            "Bad request {Method} {Path}",
             context.Request.Method,
-            context.Request.Path,
-            badRequest.InnerException?.Message ?? badRequest.Message);
+            context.Request.Path);
 
         context.Response.StatusCode = badRequest.StatusCode;
         await context.Response.WriteAsJsonAsync(new { errorCode = BookingErrorCodes.InvalidRequest });

@@ -97,6 +97,31 @@ public sealed class GuestAccountTests : IDisposable
     }
 
     [Fact]
+    public async Task LogoutEverywhereRevokesBothSessions()
+    {
+        using var first = factory.CreateClient();
+        using var second = factory.CreateClient();
+        (await first.PostAsJsonAsync(Register, Account)).EnsureSuccessStatusCode();
+        (await second.PostAsJsonAsync(Login, Account)).EnsureSuccessStatusCode();
+        (await second.PostAsync("/guest-api/logout-all", null)).EnsureSuccessStatusCode();
+        foreach (var browser in new[] { first, second })
+        {
+            Assert.Equal(HttpStatusCode.Unauthorized, (await browser.GetAsync(Bookings)).StatusCode);
+        }
+    }
+
+    [Fact]
+    public async Task AccountDataIsNotCachedAndCrossOriginChangesAreDenied()
+    {
+        using var client = factory.CreateClient();
+        var response = await client.PostAsJsonAsync(Register, Account);
+        Assert.True(response.Headers.CacheControl?.NoStore);
+        Assert.DoesNotContain("password", await response.Content.ReadAsStringAsync());
+        client.DefaultRequestHeaders.Add("Origin", "https://other.example");
+        Assert.Equal(HttpStatusCode.Forbidden, (await client.PostAsync("/guest-api/logout-all", null)).StatusCode);
+    }
+
+    [Fact]
     public async Task ExpiredSessionRequiresNewLogin()
     {
         using var client = factory.CreateClient();

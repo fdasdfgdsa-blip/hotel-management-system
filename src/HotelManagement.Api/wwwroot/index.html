@@ -4,7 +4,7 @@
 <body><header class="top"><div class="shell top-inner"><strong class="brand">Гостиница</strong><nav><a href="/admin/">Вход для администратора</a></nav></div></header>
 <main class="shell"><h1>Кабинет гостя</h1><p id="message" role="status"></p>
 <section id="account" hidden>
-  <form class="panel" id="login">
+  <form method="post" class="panel" id="login">
     <h2>Вход в кабинет</h2>
     <div class="fields">
       <label>Электронная почта<input type="email" name="email" autocomplete="username" maxlength="254" required></label>
@@ -13,7 +13,7 @@
     </div>
     <p>Впервые здесь? <button type="button" id="signup">Создать аккаунт</button></p>
   </form>
-  <form class="panel" id="register" hidden>
+  <form method="post" class="panel" id="register" hidden>
     <h2 id="heading">Регистрация</h2>
     <p id="legacy" hidden></p>
     <div class="fields">
@@ -26,7 +26,7 @@
   </form>
 </section>
 <section id="cabinet" hidden>
-<div class="actions"><strong id="who"></strong><button id="logout">Выйти</button></div>
+<div class="actions"><strong id="who"></strong><button id="logout" class="secondary">Выйти</button><button id="logout-all" class="secondary">Выйти на всех устройствах</button></div>
 <form class="panel" id="book"><h2>Подобрать номер</h2><div class="fields">
 <label>Заезд<input name="arrival" type="date" required></label><label>Выезд<input name="departure" type="date" required></label>
 <button>Найти свободные номера</button></div></form><div class="cards" id="rooms"></div>

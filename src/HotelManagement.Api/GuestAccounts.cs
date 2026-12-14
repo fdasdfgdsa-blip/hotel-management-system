@@ -28,6 +28,9 @@ internal sealed partial class HotelStore
         Query<Guid?>("SELECT guest_id FROM guest_sessions WHERE token_hash=@hash AND expires_at > now()",
             row => row.GetGuid(0), ("@hash", hash)).SingleOrDefault();
 
+    public void EndAllSessions(Guid id) =>
+        Execute("DELETE FROM guest_sessions WHERE guest_id=@id", ("@id", id));
+
     public void EndSession(string hash) =>
         Execute("DELETE FROM guest_sessions WHERE token_hash=@hash", ("@hash", hash));
 }

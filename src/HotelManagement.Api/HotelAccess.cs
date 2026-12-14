@@ -20,7 +20,11 @@ internal static class HotelAccess
         app.Use(async (context, next) =>
         {
             var request = context.Request;
-            if (request.Path.StartsWithSegments("/guest-api"))
+            context.Response.Headers["X-Content-Type-Options"] = "nosniff";
+            context.Response.Headers["Referrer-Policy"] = "no-referrer";
+            context.Response.Headers["Content-Security-Policy"] = "default-src 'self'; object-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'";
+            if (request.Path.StartsWithSegments("/guest-api") || request.Path.StartsWithSegments("/api")
+                || request.Path.StartsWithSegments("/admin"))
             {
                 context.Response.Headers.CacheControl = "no-store";
             }
@@ -36,6 +40,12 @@ internal static class HotelAccess
                 (request.Path.StartsWithSegments("/api/rooms") || request.Path == "/api/services");
             bool admin = request.Path.StartsWithSegments("/admin") ||
                 (request.Path.StartsWithSegments("/api") && !catalog);
+            if (admin && context.Connection.LocalPort == LanAccess.Port)
+            {
+                context.Response.StatusCode = StatusCodes.Status403Forbidden;
+                return;
+            }
+
             if (admin && !IsAdmin(request, password))
             {
                 context.Response.Headers.WWWAuthenticate = "Basic realm=\"Hotel administration\", charset=\"UTF-8\"";
@@ -67,6 +77,16 @@ internal static class HotelAccess
         var group = app.MapGroup("/guest-api");
         group.MapPost("/register", Register).RequireRateLimiting("accounts");
         group.MapPost("/login", Login).RequireRateLimiting("accounts");
+        group.MapPost("/logout-all", (HttpContext context, HotelStore store) =>
+        {
+            if (GuestId(context, store) is not Guid guestId)
+            {
+                return Results.Unauthorized();
+            }
+            store.EndAllSessions(guestId);
+            context.Response.Cookies.Delete(Cookie, Options(context));
+            return Results.Ok(new { signedOut = true });
+        });
         group.MapPost("/logout", (HttpContext context, HotelStore store) =>
         {
             if (TokenHash(context) is { } hash)
@@ -80,7 +100,12 @@ internal static class HotelAccess
         {
             var id = GuestId(context, store);
             var legacy = id is null ? LegacyGuest(context, store, protector) : null;
-            return Results.Ok(new { guest = id is Guid guestId ? store.GetGuest(guestId) : null, legacy });
+            return Results.Ok(new
+            {
+                guest = id is Guid guestId ? store.GetGuest(guestId) : null,
+                legacy,
+                adminAvailable = context.Connection.LocalPort != LanAccess.Port
+            });
         });
         group.MapPut("/bookings/{id:guid}/services/{item:guid}", (Guid id, Guid item, QuantityRequest request, HttpContext context, HotelStore store) =>
             OwnsBooking(id, context, store) ? store.ModifyService(id, item, request.Quantity) : Results.NotFound());
