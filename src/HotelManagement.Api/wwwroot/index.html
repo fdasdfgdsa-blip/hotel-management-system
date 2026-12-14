@@ -3,8 +3,31 @@
 <title>Гостиница — кабинет гостя</title><link rel="stylesheet" href="/hotel.css"><script type="module" src="/guest.js"></script></head>
 <body><header class="top"><div class="shell top-inner"><strong class="brand">Гостиница</strong><nav><a href="/admin/">Вход для администратора</a></nav></div></header>
 <main class="shell"><h1>Кабинет гостя</h1><p id="message" role="status"></p>
-<form class="panel fields" id="register"><label>Ваше имя<input name="name" required maxlength="120"></label><button>Открыть кабинет</button></form>
-<p id="who"></p><form class="panel" id="book"><h2>Подобрать номер</h2><div class="fields">
+<section id="account" hidden>
+  <form class="panel" id="login">
+    <h2>Вход в кабинет</h2>
+    <div class="fields">
+      <label>Электронная почта<input type="email" name="email" autocomplete="username" maxlength="254" required></label>
+      <label>Пароль<input type="password" name="password" autocomplete="current-password" maxlength="128" required></label>
+      <button>Войти</button>
+    </div>
+    <p>Впервые здесь? <button type="button" id="signup">Создать аккаунт</button></p>
+  </form>
+  <form class="panel" id="register" hidden>
+    <h2 id="heading">Регистрация</h2>
+    <p id="legacy" hidden></p>
+    <div class="fields">
+      <label id="name-label">Ваше имя<input name="name" autocomplete="name" required maxlength="120"></label>
+      <label>Электронная почта<input type="email" name="email" autocomplete="username" required maxlength="254"></label>
+      <label>Пароль от 8 символов<input name="password" type="password" autocomplete="new-password" required minlength="8" maxlength="128"></label>
+      <button>Зарегистрироваться</button>
+    </div>
+    <p><button id="back" type="button">У меня есть аккаунт</button></p>
+  </form>
+</section>
+<section id="cabinet" hidden>
+<div class="actions"><strong id="who"></strong><button id="logout">Выйти</button></div>
+<form class="panel" id="book"><h2>Подобрать номер</h2><div class="fields">
 <label>Заезд<input name="arrival" type="date" required></label><label>Выезд<input name="departure" type="date" required></label>
 <button>Найти свободные номера</button></div></form><div class="cards" id="rooms"></div>
-<h2>Мои бронирования</h2><div class="stack" id="mine"></div></main></body></html>
+<h2>Мои бронирования</h2><div class="stack" id="mine"></div></section></main></body></html>

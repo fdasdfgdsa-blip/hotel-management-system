@@ -1,6 +1,10 @@
 import { totals, serviceLine, prepareServiceDate } from '/charges.js';
 const get = id => document.getElementById(id);
 const errors = {
+  INVALID_ACCOUNT: 'Проверьте имя, адрес почты и пароль от 8 до 128 символов.',
+  ACCOUNT_EXISTS: 'Учётная запись уже существует. Войдите по почте и паролю.',
+  RELOAD_ACCOUNT: 'Состояние кабинета изменилось. Обновите страницу.',
+  ALREADY_SIGNED_IN: 'Вход уже выполнен. Обновите страницу.',
   INVALID_QUANTITY: 'Введите целое количество от 1 до 100.',
   STALE_ROOM: 'Номер изменился. Проверьте обновлённый тариф перед повторной бронью.',
   ROOM_NOT_FOUND: 'Номер больше недоступен.', ROOM_NOT_AVAILABLE: 'Номер уже занят.', INVALID_BOOKING_PERIOD: 'Проверьте даты.',
@@ -11,6 +15,12 @@ let guest, rooms, services;
 async function api(url, method='GET', data) {
   const response = await fetch(url, {method, headers:data ? {'Content-Type':'application/json'} : {}, body:JSON.stringify(data)});
   if (!response.ok) {
+    if (response.status === 429) throw new Error('Слишком много попыток. Подождите минуту.');
+    if (response.status === 401) {
+      if (url.endsWith('/login')) throw new Error('Неверная почта или пароль.');
+      if (guest) location.reload();
+      throw new Error('Войдите в кабинет заново.');
+    }
     const body = await response.json().catch(() => ({}));
     const error = new Error(errors[body.errorCode] || 'Не удалось выполнить операцию. Проверьте данные.');
     error.code = body.errorCode;
@@ -75,8 +85,12 @@ async function search() {
   if(request === searchId && !list.children.length) list.append(node('p','На выбранные даты свободных номеров нет.'));
 }
 async function refresh() {
-  ({guest}=await api('/guest-api/me'));
-  get('register').hidden=Boolean(guest);
+  const current=await api('/guest-api/me');
+  guest=current.guest;
+  legacy=current.legacy;
+  get('account').hidden=Boolean(guest);
+  get('cabinet').hidden=!guest;
+  if (!guest) showRegistration(Boolean(legacy));
   get('who').textContent=guest ? 'Гость: '+guest.name : '';
   const mine=get('mine'); mine.replaceChildren();
   const bookings=guest ? await api('/guest-api/bookings') : [];
@@ -114,8 +128,43 @@ async function refresh() {
   if(!bookings.length) mine.append(node('p','Бронирований пока нет.'));
 }
 const register=get('register'), book=get('book');
-register.onsubmit=handle(register.querySelector('button'),async()=>{
-  await api('/guest-api/register','POST',{name:register.elements.name.value}); await refresh();
+let legacy;
+const login=get('login');
+function showRegistration(open) {
+  get('message').textContent='';
+  login.hidden=open;
+  register.hidden=!open;
+  get('name-label').hidden=Boolean(legacy);
+  register.elements.name.disabled=Boolean(legacy);
+  get('legacy').hidden=!legacy;
+  get('legacy').textContent=legacy ? 'Прежний кабинет: '+legacy.name+'. Если это ваш кабинет, добавьте почту и пароль, чтобы сохранить доступ к броням.' : '';
+  get('heading').textContent=legacy ? 'Сохранить доступ к кабинету' : 'Регистрация';
+  register.querySelector('button').textContent=legacy ? 'Привязать почту' : 'Зарегистрироваться';
+}
+get('signup').onclick=()=>showRegistration(true);
+get('back').onclick=()=>showRegistration(false);
+const changes=new BroadcastChannel('hotel-account');
+changes.onmessage=()=>location.reload();
+window.addEventListener('pageshow', event=>{ if (event.persisted) location.reload(); });
+for (const form of [register,login]) {
+  form.onsubmit=handle(form.querySelector('button'),async()=>{
+    document.cookie='hotel-check=1; Path=/; SameSite=Strict; Max-Age=30';
+    if (!document.cookie.split('; ').includes('hotel-check=1')) throw new Error('Разрешите cookie для входа в кабинет.');
+    document.cookie='hotel-check=; Path=/; Max-Age=0';
+    const data=Object.fromEntries(new FormData(form));
+    if (form===register && legacy) data.legacyId=legacy.id;
+    await api('/guest-api/'+form.id,'POST',data);
+    login.reset();
+    register.reset();
+    changes.postMessage('login');
+    await refresh();
+    if (!guest) throw new Error('Для входа разрешите cookie и повторите попытку.');
+  });
+}
+get('logout').onclick=handle(get('logout'),async()=>{
+  await api('/guest-api/logout','POST');
+  changes.postMessage('logout');
+  location.reload();
 });
 book.onsubmit=handle(book.querySelector('button'),search);
 book.oninput=()=>{ ++searchId; get('rooms').replaceChildren(); };
