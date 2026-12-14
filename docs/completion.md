@@ -1,4 +1,40 @@
-# Проверка HotelManagement v1.2.0
+# Приёмка HotelManagement v1.3.0
+
+14 декабря 2026 года выполнена повторная проверка исходников коммита `7bf78ea` в отдельном клоне. В v1.3.0 изменена документация. Код, тесты и конфигурация Docker совпадают с v1.2.0. Сравнение можно повторить командой `git diff v1.2.0 v1.3.0 -- src tests Dockerfile docker-compose.yml compose.lan.yml`.
+
+| Проверка | Результат |
+|---|---|
+| `dotnet restore` и `dotnet format --verify-no-changes --no-restore` | Обе команды вернули 0 |
+| `dotnet build --no-restore` | Нет ошибок и предупреждений |
+| `dotnet test --no-build` | 15 модульных и 37 интеграционных, все прошли |
+| `node --test tests/journal.test.cjs tests/account.test.cjs` | 6 сценариев в Edge, все прошли |
+| `docker compose up --build -d --wait` | Оба контейнера healthy. Использован отдельный порт 5298 |
+| Остановка и повторный запуск с теми же томами | До и после запуска 11 таблиц, 1 учётная запись, 1 бронь и 4 номера |
+
+Всего прошли **58 из 58** автоматических проверок. Количество записей соответствует тестовой базе после браузерных сценариев. Физический телефон и внешний сервер в этом прогоне не использовались.
+
+[Инструкция запуска](deployment.md) · [Сценарии тестирования](testing.md) · [Снимки интерфейса](user-guide.md) · [История версий](version-control.md)
+
+### Журнал повторного запуска
+
+```text
+hotel-1  |       Now listening on: http://[::]:8080
+hotel-1  |       Application started. Press Ctrl+C to shut down.
+hotel-1  |       Application is shutting down...
+hotel-1  |       Now listening on: http://[::]:8080
+hotel-1  |       Application started. Press Ctrl+C to shut down.
+db-1     | 2026-12-14 09:48:37.372 UTC [53] LOG:  database system is ready to accept connections
+db-1     | PostgreSQL init process complete; ready for start up.
+db-1     | 2026-12-14 09:48:38.195 UTC [1] LOG:  database system is ready to accept connections
+db-1     | PostgreSQL Database directory appears to contain a database; Skipping initialization
+db-1     | 2026-12-14 09:48:54.663 UTC [1] LOG:  database system is ready to accept connections
+```
+
+## Архив протоколов
+
+Ниже приведены результаты предшествующих версий. Они сохраняют числа тестов и условия, действовавшие на дату проверки.
+
+## Проверка HotelManagement v1.2.0
 
 14 декабря 2026 года в новом клоне кода 948fdf2 проверены сборка, пустая PostgreSQL 18, кабинеты и запуск после остановки. Тестовые данные созданы в отдельном экземпляре. Использовался свободный порт 5298 вместо 5282, исходники не менялись.
 
@@ -44,11 +80,11 @@ db-1     | 2026-12-14 09:31:40.477 UTC [1] LOG:  database system is ready to acc
 
 Далее сохранены результаты предыдущих сборок. Цифры в исторических разделах относятся к указанным версиям.
 
-# Проверка входа гостей после v1.1.2
+## Проверка входа гостей после v1.1.2
 
 14 декабря 2026 года на отдельной PostgreSQL 18 сборка прошла без ошибок и предупреждений. Выполнены 48 тестов .NET и 5 проверок в Edge, все прошли. Проверялись два независимых профиля браузера, включая узкий экран. Подключение с физического телефона не проверялось. [Повторение проверки](testing.md).
 
-# Проверка курсового проекта · v1.1.2
+## Проверка курсового проекта · v1.1.2
 
 Программа проверена на версии [v1.1.2](https://github.com/fdasdfgdsa-blip/hotel-management-system/tree/v1.1.2), коммит `e5fb936`. Итог прогона — **42 теста .NET и 4 проверки Edge**, все прошли. Сценарии с реальными записями приведены отдельно.
 
