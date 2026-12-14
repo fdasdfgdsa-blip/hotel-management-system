@@ -1,3 +1,53 @@
+# Проверка HotelManagement v1.2.0
+
+14 декабря 2026 года в новом клоне кода 948fdf2 проверены сборка, пустая PostgreSQL 18, кабинеты и запуск после остановки. Тестовые данные созданы в отдельном экземпляре. Использовался свободный порт 5298 вместо 5282, исходники не менялись.
+
+| Команда или проверка | Результат |
+|---|---|
+| `dotnet restore` | Код 0 |
+| `dotnet format --verify-no-changes --no-restore` | Код 0 |
+| `dotnet build --no-restore` | 0 ошибок, 0 предупреждений |
+| `dotnet test --no-build` | 15 модульных и 37 интеграционных тестов прошли |
+| `node --test tests/journal.test.cjs tests/account.test.cjs` | 6 сценариев Edge прошли |
+| `docker compose up --build -d --wait` | Оба контейнера healthy. База создана автоматически |
+| `docker compose stop`, затем `docker compose start --wait` | До и после запуска 11 таблиц, 1 аккаунт, 1 бронь и 4 номера |
+
+Всего прошли 58 автоматических проверок. См. [инструкции тестирования](testing.md). Дополнительно через интерфейс выполнен сценарий с завтраком. На этапе бронирования стоимость составила 5 500 ₽, после досрочного выезда осталась сумма 5 000 ₽. Архивированный номер 201 восстановлен. Данные этого дополнительного сценария появились после сверки количества записей.
+
+Проверка двух профилей Edge на одном ПК включала обычный адрес и частный HTTPS-адрес. Во втором профиле использовались прямое подключение, проверенный ключ сертификата и ширина 390 пикселей. Системный прокси мешал подключению к адресу в домашней сети. Через гостевой порт оба запроса к администрированию вернули 403. После выхода на всех устройствах другой сеанс получил 401 при запросе броней. Физический телефон и подключение из интернета не проверялись.
+
+[Вход](../img/login-v120.png) · [Заказ гостя](../img/guest-v120.png) · [Архив номеров](../img/archive-v120.png) · [История заезда](../img/history-v120.png)
+
+### Выдержка из журнала тестового Compose
+
+```text
+hotel-1  |       Now listening on: http://[::]:8080
+hotel-1  |       Application started. Press Ctrl+C to shut down.
+hotel-1  |       Application is shutting down...
+hotel-1  |       Now listening on: http://[::]:8080
+hotel-1  |       Application started. Press Ctrl+C to shut down.
+db-1     | 2026-12-14 09:31:22.560 UTC [53] LOG:  database system is ready to accept connections
+db-1     | PostgreSQL init process complete; ready for start up.
+db-1     | 2026-12-14 09:31:23.322 UTC [1] LOG:  database system is ready to accept connections
+db-1     | PostgreSQL Database directory appears to contain a database; Skipping initialization
+db-1     | 2026-12-14 09:31:40.477 UTC [1] LOG:  database system is ready to accept connections
+```
+
+### Уточнения к требованиям
+
+| Требование | Как проверено |
+|---|---|
+| Возврат гостя | GuestAccountTests и tests/account.test.cjs. Вход во втором профиле показывает ту же бронь |
+| Завершение сеансов | LogoutInvalidatesServerSession, LogoutEverywhereRevokesBothSessions, ExpiredSessionRequiresNewLogin |
+| Архив | ArchiveAndRestorePreserveBlockAndPriorBooking, RestoreRequiresAdministrator и тест в Edge |
+| Развёртывание | [Docker и режим локальной сети](deployment.md), результаты выше |
+
+Далее сохранены результаты предыдущих сборок. Цифры в исторических разделах относятся к указанным версиям.
+
+# Проверка входа гостей после v1.1.2
+
+14 декабря 2026 года на отдельной PostgreSQL 18 сборка прошла без ошибок и предупреждений. Выполнены 48 тестов .NET и 5 проверок в Edge, все прошли. Проверялись два независимых профиля браузера, включая узкий экран. Подключение с физического телефона не проверялось. [Повторение проверки](testing.md).
+
 # Проверка курсового проекта · v1.1.2
 
 Программа проверена на версии [v1.1.2](https://github.com/fdasdfgdsa-blip/hotel-management-system/tree/v1.1.2), коммит `e5fb936`. Итог прогона — **42 теста .NET и 4 проверки Edge**, все прошли. Сценарии с реальными записями приведены отдельно.

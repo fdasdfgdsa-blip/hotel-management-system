@@ -1,4 +1,4 @@
-# HTTP API v1.1.2
+# HTTP API v1.2.0
 
 [Структура модулей](modules.md) · [Резервирование](protocol-room-reservation.md) · [Услуги](protocol-service-booking.md)
 
@@ -26,12 +26,15 @@ Invoke-RestMethod "$base/api/rooms/$($room.id)/availability?checkInDate=$arrival
 
 ## Гостевой кабинет
 
-[HotelAccess.cs](../src/HotelManagement.Api/HotelAccess.cs) использует cookie `hotel-guest` с путём `/guest-api`, сроком 30 дней, HttpOnly и SameSite Strict. При HTTPS устанавливается Secure. Обработчики определяют владельца по защищённому идентификатору. Имя не служит паролем.
+В [HotelAccess.cs](../src/HotelManagement.Api/HotelAccess.cs) cookie `hotel-guest` содержит случайный токен сеанса. Путь `/guest-api`, HttpOnly, SameSite Strict, Secure при HTTPS. Сервер проверяет срок действия в PostgreSQL. Вход и регистрация вместе ограничены 20 запросами за минуту на IP, затем возвращается 429.
 
 | Метод | Путь | Вход и успешный результат |
 |---|---|---|
-| POST | `/guest-api/register` | `{"name":"Анна Петрова"}`, 200 и карточка. При действующем cookie возвращается прежняя карточка |
-| GET | `/guest-api/me` | 200, поле `guest` с карточкой или null |
+| POST | `/guest-api/register` | `{"name":"Анна","email":"anna@example.org","password":"demo-only-14"}`. 200 и карточка, 400 при ошибке ввода, 409 при конфликте. Для привязки вместо имени передайте `legacyId` из `legacy.id` и прежний cookie |
+| POST | `/guest-api/login` | Поля `email`, `password`. 200 и карточка с новым сеансом, 401 при ошибке |
+| POST | `/guest-api/logout-all` | Завершение всех сеансов данного гостя. 200, без входа 401 |
+| POST | `/guest-api/logout` | Без тела. 200, удаляет текущий сеанс и cookie |
+| GET | `/guest-api/me` | 200, `guest` для авторизованного гостя, `legacy` для привязки прежней карточки. Отсутствующие значения равны null. adminAvailable указывает, доступен ли вход администратора с этого порта |
 | GET | `/guest-api/bookings` | 200, только свои брони. Комментарий скрыт |
 | POST | `/guest-api/bookings` | Номер, версия и даты. 201 и BookingDto |
 | POST | `/guest-api/bookings/{id}/cancel` | Без тела. 200 и отменённая бронь |
@@ -72,9 +75,10 @@ Invoke-RestMethod "$base/api/rooms/$($room.id)/availability?checkInDate=$arrival
 
 | Метод | Путь | Вход и успешный результат |
 |---|---|---|
-| GET | `/api/manage/rooms` | 200, все номера, включая архивные. Поля `id`, `number`, `occupied`, `blocked`, `archived` |
+| GET | `/api/manage/rooms` | 200, все номера, включая архивные. Поля `id`, `number`, `occupied`, `blocked`, `archived`, `category`, `floor`, `capacity`, `pricePerNight` |
 | POST | `/api/manage/rooms` | Карточка номера, 200 и `id` |
 | PUT | `/api/manage/rooms/{id}` | Полная карточка и `revision`, 200 и `id` |
+| POST | `/api/manage/rooms/{id}/restore` | 204 при восстановлении, 404 для неизвестного или уже активного номера. Блокировка сохраняется |
 | DELETE | `/api/manage/rooms/{id}` | Архивирование без удаления истории, 204 |
 | PUT | `/api/rooms/{id}/availability` | `{"available":false}` закрывает, true открывает. 204 |
 | GET | `/api/manage/categories` | 200, массив названий |

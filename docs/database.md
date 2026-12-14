@@ -10,6 +10,8 @@
 erDiagram
     rooms ||--o| blocked_rooms : "закрытие"
     rooms ||--o{ bookings : "история"
+    guests ||--o| guest_accounts : "аккаунт"
+    guest_accounts ||--o{ guest_sessions : "сеансы"
     guests ||--o{ bookings : "владелец"
     rooms ||--o{ reservations : "периоды"
     bookings ||--o| reservations : "активный резерв"
@@ -25,6 +27,8 @@ erDiagram
 | `rooms` | `id` — UUID, `number` — уникальное обозначение, `category`, `floor`, `price`, `capacity`, `archived`, `revision` |
 | `categories` | `name` — первичный ключ. При переименовании обновляются карточки и их версии |
 | `blocked_rooms` | Наличие строки с ключом `room_id` запрещает создание брони и заселение |
+| `guest_accounts` | `guest_id` ссылается на гостя. Адрес `email` приводится к нижнему регистру и уникален. В `password_hash` записан результат ASP.NET Core PasswordHasher |
+| `guest_sessions` | `token_hash` содержит SHA-256 случайного токена, `guest_id` связан с учётной записью, `expires_at` ограничивает доступ 12 часами. При входе удаляются истёкшие записи |
 | `guests` | `id` — UUID, `name` — имя до 120 символов. Совпадения имён допустимы |
 | `bookings` | `id`, `guest_id`, `room_id`, `room_number`, `arrival`, `departure`, `total`, `comment`, `status`, `created_at`, `updated_at`, `arrived_at`, `departed_at` |
 | `reservations` | `booking_id` — первичный ключ, `room_id`, `arrival`, `departure`. Только действующие резервы |
@@ -61,3 +65,7 @@ LEFT JOIN billable_services AS s ON s.booking_id = b.id
 GROUP BY b.id
 ORDER BY b.created_at DESC;
 ```
+
+## Возврат номера из архива
+
+При архивации и восстановлении меняются archived и revision одной строки rooms. Ключ номера, предыдущие бронирования и строка blocked_rooms сохраняются. После восстановления сайт проверяет актуальность версии перед новой бронью.
